@@ -4,10 +4,10 @@ import { Check } from "lucide-react";
 
 const tips = [
   "PDF format only",
-  "Up to 100MB file size",
+  "Up to 50 MB per PDF",
   "Clear scans work best",
   "Multi-page documents supported",
-  "AI will extract all key information",
+  "Include the vehicle details and coverage limits",
 ];
 
 export default function UploadTips() {

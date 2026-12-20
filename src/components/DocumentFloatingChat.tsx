@@ -38,17 +38,19 @@ function TypingDots() {
 }
 
 interface DocumentFloatingChatProps {
+  triggerRef?: React.RefObject<HTMLButtonElement>;
   docId: string;
   filename: string;
   document?: DocumentDetail;
 }
 
-export default function DocumentFloatingChat({ docId, filename, document }: DocumentFloatingChatProps) {
+export default function DocumentFloatingChat({ triggerRef, docId, filename, document }: DocumentFloatingChatProps) {
+  const [opened, setOpened] = useState(false);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [sending, setSending] = useState(false);
   const [context, setContext] = useState<QueryContext>({});
-  const [inputValue, setInputValue] = useState("");
+  const [chatError, setChatError] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const buildContext = useCallback(
@@ -62,9 +64,10 @@ export default function DocumentFloatingChat({ docId, filename, document }: Docu
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages, sending]);
+  }, [messages, sending, opened, chatError]);
 
   useEffect(() => {
+    if (!opened) return;
     let cancelled = false;
     (async () => {
       const existing = getStoredSession(docId);
@@ -76,23 +79,25 @@ export default function DocumentFloatingChat({ docId, filename, document }: Docu
             setMessages(res.data?.messages ?? []);
             return;
           }
-        } catch {
-          /* session gone server-side — fall through and create a new one */
+        } catch (err: any) {
+          if (err.response?.status !== 404) throw err;
         }
       }
+      if (cancelled) return;
       const res = await createChatSession(filename);
       const newId = res.data?.id ?? res.data?.sessionId;
       if (!cancelled && newId) {
         storeSession(docId, newId);
         setSessionId(newId);
       }
-    })();
+    })().catch(err => { if (!cancelled) setChatError(String(err.response?.data?.message || "Chat unavailable.")); });
     return () => {
       cancelled = true;
     };
-  }, [docId, filename]);
+  }, [opened, docId, filename]);
 
   const handleResetChat = async () => {
+    setChatError("");
     clearSession(docId);
     setMessages([]);
     setSessionId(null);
@@ -106,7 +111,8 @@ export default function DocumentFloatingChat({ docId, filename, document }: Docu
   };
 
   const onSend = async (text: string) => {
-    if (!sessionId || !text.trim() || sending) return;
+    if (!sessionId || !text.trim() || sending) return false;
+    setChatError("");
     const ctx = buildContext();
     setContext(ctx);
     const userMsg: ChatMessageItem = { id: `tmp-${Date.now()}`, role: "user", content: text.trim() } as ChatMessageItem;
@@ -120,28 +126,31 @@ export default function DocumentFloatingChat({ docId, filename, document }: Docu
         setContext(meta.context as QueryContext);
       }
       setMessages((prev) => [...prev, assistantMsg]);
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        { id: `err-${Date.now()}`, role: "assistant", content: "Sorry, something went wrong. Please try again." } as ChatMessageItem,
-      ]);
+      return true;
+    } catch (err: any) {
+      setMessages(prev => prev.filter(message => message !== userMsg));
+      setChatError(String(err.response?.data?.message || "Could not send your question. Try again."));
+      return false;
     } finally {
       setSending(false);
-      setInputValue("");
+
     }
   };
 
   return (
     <FloatingAiAssistant
+      triggerRef={triggerRef}
       headerLabel="AI Warranty Analyst"
       modelBadge={filename || "Document"}
+      onOpen={() => setOpened(true)}
       onSendMessage={onSend}
       disabled={!sessionId || sending}
       messages={
         <div ref={scrollRef} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button
-              onClick={handleResetChat}
+              disabled={sending || (!sessionId && !chatError)}
+              onClick={() => handleResetChat().catch(err => setChatError(String(err.response?.data?.message || "Chat unavailable.")))}
               style={{
                 fontSize: 11,
                 background: "transparent",
@@ -156,7 +165,8 @@ export default function DocumentFloatingChat({ docId, filename, document }: Docu
             </button>
           </div>
 
-          {messages.length === 0 && (
+          {!chatError && !sessionId && <p role="status">Loading chat…</p>}
+          {sessionId && messages.length === 0 && (
             <p style={{ fontSize: 12, color: "var(--text-secondary)" }}>
               Ask anything about this warranty document — coverages, limits, exclusions, components.
             </p>
@@ -166,7 +176,7 @@ export default function DocumentFloatingChat({ docId, filename, document }: Docu
             const isUser = msg.role === "user";
             const structured = (msg.evidenceJson || {}) as Record<string, unknown>;
             const responseType = (structured.responseType as string) || "answer";
-            const evidence = (msg.evidenceJson as any) || [];
+            const evidence = Array.isArray(msg.evidenceJson) ? msg.evidenceJson : Array.isArray(structured.evidence) ? structured.evidence : [];
 
             return (
               <div key={msg.id || i} style={{ display: "flex", justifyContent: isUser ? "flex-end" : "flex-start" }}>
@@ -186,7 +196,7 @@ export default function DocumentFloatingChat({ docId, filename, document }: Docu
                   {isUser ? (
                     <div>{msg.content}</div>
                   ) : responseType === "multi_decision" ? (
-                    <ClauseResultsCard data={structured as never} />
+                    <ClauseResultsCard data={{ ...structured, document_id: docId } as never} />
                   ) : (
                     <div>
                       <AnswerMarkdown text={msg.content} evidence={evidence as any[]} />
@@ -204,6 +214,7 @@ export default function DocumentFloatingChat({ docId, filename, document }: Docu
             );
           })}
 
+          {chatError && <div className="notice" role="alert">{chatError}</div>}
           {sending && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, alignSelf: "flex-start" }}>
               <Bot size={16} color="var(--accent)" />

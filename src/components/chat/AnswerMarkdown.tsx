@@ -61,7 +61,7 @@ export default function AnswerMarkdown({ text, evidence = [] }: AnswerMarkdownPr
                     height: 16,
                     borderRadius: "50%",
                     background: "var(--accent)",
-                    color: "white",
+                    color: "var(--accent-fg)",
                     fontSize: 9,
                     fontWeight: 600,
                     margin: "0 2px",

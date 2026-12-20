@@ -81,7 +81,7 @@ const STATUS_TO_STAGE: Record<string, StageId> = {
   classifying: "sections",
   schema_extraction: "schema",
   embedding: "embeddings",
-  awaiting_certification: "schema",  // between act 1 and act 2
+  // Awaiting human review has no active extraction stage.
   processing_complete: "complete",
 };
 
@@ -159,9 +159,16 @@ export function buildStages(
       }
     }
 
+    // Event details can be absent on older documents. Reaching the human gate
+    // implies completion of the first four stages, never of the review itself.
+    if (["awaiting_certification", "ready_for_review", "processing", "schema_extraction", "embedding"].includes(processingStatus)
+        && ["received", "parsing", "structure", "sections"].includes(def.id) && status === "waiting") {
+      status = "done";
+    }
+
     // If processingStatus is terminal and this stage is before "complete", mark done
     // (unless it was already failed)
-    if (isTerminal && status === "waiting" && def.id !== "complete") {
+    if (processingStatus === "processing_complete" && status === "waiting" && def.id !== "complete") {
       const stageIdx = STAGE_DEFS.findIndex((d) => d.id === def.id);
       const completeIdx = STAGE_DEFS.findIndex((d) => d.id === "complete");
       if (stageIdx < completeIdx) {
@@ -184,6 +191,8 @@ export function buildStages(
  * the latest completed stage (for showing its end-state visual).
  */
 export function getActiveStage(stages: StageState[]): StageState | null {
+  const failure = stages.find(s => s.status === "failed");
+  if (failure) return failure;
   const running = stages.find((s) => s.status === "running");
   if (running) return running;
   // Find last done stage

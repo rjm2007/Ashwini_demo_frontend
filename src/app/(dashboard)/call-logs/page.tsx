@@ -8,7 +8,7 @@ import type { CallLog } from "@/lib/types";
 import BandHeader from "@/components/layout/BandHeader";
 
 const COLORS = {
-  bgPage: "var(--bg-raised)",
+  bgPage: "var(--bg-page)",
   bgCard: "var(--bg-surface)",
   border: "var(--border)",
   textPrimary: "var(--text-primary)",
@@ -78,7 +78,7 @@ export default function CallLogsPage() {
           { label: "Incomplete", value: logs.filter((l) => l.documentsPending?.length > 0).length },
         ]}
       />
-      <div style={{ padding: "24px 32px 40px" }}>
+      <div className="library">
 
       {/* States */}
       {loading && (
@@ -94,32 +94,23 @@ export default function CallLogsPage() {
 
       {!loading && !error && logs.length === 0 && (
         <div style={{ textAlign: "center", paddingTop: 80, color: COLORS.textSecondary }}>
-          <Phone size={40} style={{ opacity: 0.2, marginBottom: 16 }} />
+          <Phone size={40} style={{ color: COLORS.accent, margin: "0 auto 16px" }} />
           <p style={{ fontSize: 15, fontWeight: 500 }}>No call logs yet.</p>
           <p style={{ fontSize: 13 }}>Calls you make from the Call page will appear here.</p>
         </div>
       )}
 
       {!loading && !error && logs.length > 0 && (
-        <div style={{ background: COLORS.bgCard, borderRadius: 16, border: `1px solid ${COLORS.border}`,
-          boxShadow: "0 1px 2px rgba(13,16,23,0.04)", overflow: "hidden" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <div className="card table-scroll">
+          <table className="data-table">
             <thead>
-              <tr style={{ background: "var(--bg-raised)", borderBottom: `1px solid ${COLORS.border}` }}>
-                {["Event", "Agent", "Status", "Date", ""].map((h) => (
-                  <th key={h} style={{ padding: "12px 18px", textAlign: "left", fontSize: 11,
-                    fontWeight: 600, color: COLORS.textSecondary, letterSpacing: "0.04em",
-                    textTransform: "uppercase" }}>{h}</th>
-                ))}
-              </tr>
+              <tr>{["Event", "Agent", "Status", "Date", "Details"].map(h => <th scope="col" key={h}>{h}</th>)}</tr>
             </thead>
             <tbody>
-              {logs.map((log, i) => (
-                <tr key={log.id}
-                  style={{ borderBottom: i < logs.length - 1 ? `1px solid ${COLORS.border}` : "none" }}>
-                  <td style={{ padding: "14px 18px", maxWidth: 320 }}>
-                    <p style={{ fontSize: 13, fontWeight: 600, color: COLORS.textPrimary, margin: 0,
-                      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {logs.map(log => (
+                <tr key={log.id}>
+                  <td style={{ overflowWrap: "anywhere" }}>
+                    <p className="font-semibold text-[var(--text-primary)]">
                       {log.eventDescription || "Call logged"}
                     </p>
                     {log.summary && (
@@ -130,19 +121,17 @@ export default function CallLogsPage() {
                       </p>
                     )}
                   </td>
-                  <td style={{ padding: "14px 18px", fontSize: 13, color: COLORS.textSecondary,
-                    whiteSpace: "nowrap" }}>
+                  <td>
                     {log.agentName || log.agentKey}
                   </td>
-                  <td style={{ padding: "14px 18px" }}>
+                  <td>
                     <StatusBadge status={log.status} />
                   </td>
-                  <td style={{ padding: "14px 18px", fontSize: 12, color: COLORS.textSecondary,
-                    whiteSpace: "nowrap" }}>
+                  <td>
                     {formatDate(log.startedAt)}
                   </td>
-                  <td style={{ padding: "14px 18px" }}>
-                    <Link href={`/call-logs/${log.id}`}
+                  <td>
+                    <Link aria-label={"View call from " + formatDate(log.startedAt)} href={`/call-logs/${log.id}`}
                       style={{ fontSize: 12, fontWeight: 600, color: COLORS.accent,
                         textDecoration: "none", padding: "6px 14px", borderRadius: 8,
                         background: COLORS.accentSoft, whiteSpace: "nowrap" }}>

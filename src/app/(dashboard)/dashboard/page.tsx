@@ -1,279 +1,192 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { AlertCircle, ArrowRight, FileText } from "lucide-react";
-import api, { getDailyCost } from "../../../lib/api";
-import SkyHeader, { SkyKpi } from "../../../components/layout/SkyHeader";
-import DashboardCostSummary, {
-  DailyCost,
-  formatUsd,
-} from "../../../components/dashboard/DashboardCostSummary";
-import DocumentStatusBadge from "../../../components/DocumentStatusBadge";
-import type { DocumentItem } from "../../../lib/types";
+import { useEffect, useState, type ReactNode } from "react";
+import { ArrowUpRight, ClipboardCheck, FileText, Files, Gauge, Plus, ShieldCheck, Clock3, UploadCloud, Wallet } from "lucide-react";
+import api, { getAnalyticsOverview, getDailyCost, getDefects } from "@/lib/api";
+import type { Defect, DocumentItem } from "@/lib/types";
+import { useAuth } from "@/hooks/useAuth";
+import { useReviewCount } from "@/components/layout/ReviewCount";
+import { DecisionBadge, decision, verdictKey } from "@/components/defect/Decision";
+import DocumentStatusBadge, { documentStatus, statusColor } from "@/components/DocumentStatusBadge";
+import { type DailyCost, formatUsd } from "@/components/dashboard/DashboardCostSummary";
+import PacificCrossing from "@/components/pacific/PacificCrossing";
+import "./dashboard.css";
 
-type Load<T> = { state: "loading" } | { state: "error" } | { state: "ready"; data: T };
+type List = { data: DocumentItem[]; total: number };
+type Spend = { day: string; usd: number };
 
-/** "Tuesday, 28 July" — the header states the day, not the word "Dashboard". */
-function today(): string {
-  const d = new Date();
-  const weekday = d.toLocaleDateString("en-GB", { weekday: "long" });
-  const rest = d.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
-  return `${weekday}, ${rest}`;
+function useData<T>(load: () => Promise<T>, enabled = true) {
+  const [result, setResult] = useState<{ data?: T; error?: string }>({});
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    load().then(data => { if (active) setResult({ data }); })
+      .catch(e => { if (active) setResult({ error: String(e.response?.data?.message || "Data unavailable") }); });
+    return () => { active = false; };
+  }, [load, enabled]);
+  return result;
 }
 
-/**
- * The subtitle is written from the data rather than being a fixed string. That
- * one sentence is most of why the page reads as live rather than as a report.
- */
-function summarise(docs: DocumentItem[], pending: number | null): string {
-  if (docs.length === 0) {
-    return "No documents indexed yet. Upload a warranty PDF and it will be read, split into coverage components and made searchable.";
-  }
-  const coverages = docs.reduce((n, d) => n + (d.coverageCount || 0), 0);
-  const head = `${docs.length} document${docs.length === 1 ? "" : "s"} indexed${
-    coverages > 0 ? ` and ${coverages} coverage components extracted` : ""
-  }.`;
-  if (pending && pending > 0) {
-    return `${head} ${pending} ${
-      pending === 1 ? "document is" : "documents are"
-    } waiting on you before they can answer questions.`;
-  }
-  return `${head} Nothing is waiting on review.`;
+const documents = async (): Promise<List> => (await api.get("/documents")).data;
+const defects = async (): Promise<Defect[]> => {
+  const { data } = await getDefects();
+  return Array.isArray(data) ? data : data.data;
+};
+const daily = async (): Promise<DailyCost> => {
+  const { data } = await getDailyCost();
+  if (data.unavailable) throw new Error();
+  return data;
+};
+const trend = async (): Promise<Spend[]> => (await getAnalyticsOverview()).data.cost?.daily || [];
+
+function Counter({ value }: { value?: number }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (!value || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(value ?? 0);
+      return;
+    }
+    const start = performance.now();
+    let frame: number;
+    const tick = (time: number) => {
+      const progress = Math.min(1, Math.max(0, time - start) / 600);
+      setShown(Math.round(value * (1 - (1 - progress) ** 3)));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <span className="tnum">{value == null ? "—" : shown.toLocaleString()}</span>;
+}
+
+function ListState({ error, count, children }: { error?: string; count?: number; children: ReactNode }) {
+  if (error) return <div role="alert" className="notice">{error}</div>;
+  if (count === undefined) return <div className="dash-empty animate-breathe" role="status">Loading…</div>;
+  return count ? null : <div className="dash-empty">{children}</div>;
+}
+
+function Sparkline({ values }: { values: Spend[] }) {
+  const max = Math.max(...values.map(p => p.usd));
+  if (values.length < 2 || !max) return <small>No daily spend to plot</small>;
+  const points = values.map(({ usd }, i) => [i * 260 / (values.length - 1), 50 - usd / max * 44].join(",")).join(" ");
+  return <svg viewBox="0 0 260 56" role="img" aria-label={"Daily spend over " + values.length + " days, peak " + formatUsd(max)}>
+    <defs><linearGradient id="spend" x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".3" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+    <polygon points={"0,56 " + points + " 260,56"} fill="url(#spend)" />
+    <polyline points={points} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" fill="none" />
+  </svg>;
 }
 
 export default function DashboardPage() {
-  const [cost, setCost] = useState<Load<DailyCost>>({ state: "loading" });
-  const [docs, setDocs] = useState<DocumentItem[]>([]);
-  const [pending, setPending] = useState<number | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    getDailyCost()
-      .then((res) => {
-        if (cancelled) return;
-        const data = res.data as DailyCost;
-        setCost(data?.unavailable ? { state: "error" } : { state: "ready", data });
-      })
-      .catch(() => !cancelled && setCost({ state: "error" }));
-
-    api
-      .get("/documents")
-      .then((res) => !cancelled && setDocs(res.data?.data || []))
-      .catch(() => !cancelled && setDocs([]));
-
-    api
-      .get("/review/pending")
-      .then((res) => !cancelled && setPending(Array.isArray(res.data) ? res.data.length : null))
-      .catch(() => !cancelled && setPending(null));
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const costData = cost.state === "ready" ? cost.data : undefined;
-  const dash = "—";
-
-  const kpis: SkyKpi[] = [
-    {
-      label: "Cost today",
-      value: costData ? formatUsd(costData.today_usd) : dash,
-    },
-    {
-      label: "This month",
-      value: costData ? formatUsd(costData.month_usd) : dash,
-    },
-    {
-      label: "Avg / query",
-      value: costData ? formatUsd(costData.avg_per_query_usd) : dash,
-    },
-    {
-      label: "Pending review",
-      value: pending ?? dash,
-      note: pending ? (pending === 1 ? "document" : "documents") : undefined,
-      noteTone: "warn",
-    },
-  ];
-
-  const recent = docs.slice(0, 6);
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "auto" }}>
-      <SkyHeader title={today()} subtitle={summarise(docs, pending)} kpis={kpis} />
-
-      <div
-        style={{
-          padding: "20px 32px 28px",
-          display: "grid",
-          gridTemplateColumns: "1.5fr 1fr",
-          gap: 16,
-          alignItems: "start",
-        }}
-      >
-        {/* Recent documents */}
-        <div className="card" style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 18px 10px" }}>
-            <h3 style={{ margin: 0, fontSize: 12.5, fontWeight: 650 }}>Recent documents</h3>
-            <Link
-              href="/documents"
-              style={{
-                marginLeft: "auto",
-                fontSize: 11.5,
-                color: "var(--accent)",
-                fontWeight: 600,
-              }}
-            >
-              All documents
-            </Link>
-          </div>
-
-          {recent.length === 0 ? (
-            <div
-              style={{
-                padding: "22px 18px 26px",
-                textAlign: "center",
-                color: "var(--text-muted)",
-                fontSize: 13,
-                lineHeight: 1.6,
-              }}
-            >
-              <FileText size={40} style={{ opacity: 0.5, marginBottom: 10 }} />
-              <div style={{ fontWeight: 650, color: "var(--text-primary)", marginBottom: 5 }}>
-                No documents yet
-              </div>
-              <div style={{ maxWidth: "40ch", margin: "0 auto" }}>
-                Upload a warranty PDF and it will appear here once it has been read and indexed.
-              </div>
-              <Link
-                href="/upload"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  marginTop: 14,
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  color: "var(--accent)",
-                }}
-              >
-                Upload your first document <ArrowRight size={14} />
-              </Link>
-            </div>
-          ) : (
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
-              <thead>
-                <tr>
-                  <Th>Document</Th>
-                  <Th align="right">Coverages</Th>
-                  <Th align="right">Status</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((d) => (
-                  <tr key={d.id}>
-                    <Td>
-                      <Link href={`/documents/${d.id}`} style={{ display: "block" }}>
-                        <b
-                          style={{
-                            display: "block",
-                            color: "var(--text-primary)",
-                            fontWeight: 600,
-                            letterSpacing: "-0.005em",
-                          }}
-                        >
-                          {d.originalFilename}
-                        </b>
-                        <span
-                          className="mono"
-                          style={{
-                            display: "block",
-                            fontSize: 11,
-                            color: "var(--text-muted)",
-                            marginTop: 2,
-                          }}
-                        >
-                          {d.documentType || "unclassified"}
-                        </span>
-                      </Link>
-                    </Td>
-                    <Td align="right">
-                      <span className="mono tnum" style={{ color: "var(--text-secondary)" }}>
-                        {d.coverageCount ?? 0}
-                      </span>
-                    </Td>
-                    <Td align="right">
-                      <DocumentStatusBadge status={d.processingStatus} />
-                    </Td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-
-        {/* Cost */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {cost.state === "error" ? (
-            <div
-              className="card"
-              style={{
-                padding: 14,
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                fontSize: 13,
-                color: "var(--state-failed)",
-              }}
-            >
-              <AlertCircle size={15} />
-              Couldn&apos;t load cost data — the AI service is unreachable.
-            </div>
-          ) : (
-            <DashboardCostSummary
-              byStage={costData?.by_stage}
-              loading={cost.state === "loading"}
-            />
-          )}
-        </div>
+  const { user } = useAuth();
+  const canReview = user?.role === "admin" || user?.role === "reviewer";
+  const queue = useReviewCount();
+  const docs = useData(documents);
+  const reports = useData(defects);
+  // LLM spend is admin-only (the API returns 403 to everyone else).
+  const cost = useData(daily, user?.role === "admin");
+  const history = useData(trend, user?.role === "admin");
+  const rows = docs.data?.data || [];
+  const statuses = rows.reduce<Record<string, number>>((counts, doc) => {
+    const key = documentStatus(doc);
+    counts[key] = (counts[key] || 0) + 1;
+    return counts;
+  }, {});
+  const stages = Object.entries(cost.data?.by_stage || {}).sort((a,b) => b[1] - a[1]);
+  const count = docs.data?.total ?? docs.data?.data.length;
+  const limited = rows.length < count;
+  const ready = rows.filter(d => d.currentRepository === "certified" && d.processingStatus === "processing_complete").length;
+  const pending = (statuses.pending_review || 0) + (statuses.reviewer_approved || 0);
+  const covered = reports.data?.filter(report => verdictKey(report.primaryDecision) === "COVERED").length;
+  let cursor = 0;
+  const segments = Object.entries(statuses).map(([status, n]) => {
+    const start = cursor;
+    cursor += n * 100 / rows.length;
+    return statusColor(status) + " " + start + "% " + cursor + "%";
+  });
+  return <div className="dashboard">
+    <header className="crossing-hero">
+      <PacificCrossing />
+      <div className="kicker">Warranty dashboard</div>
+      <h1><Counter value={count} /> <em>{count === 1 ? "document" : "documents"}</em><span className="title-period">.</span></h1>
+      <p>{!docs.data ? "Warranty overview" : limited ? "Showing the latest " + rows.length + " uploads" :
+        <>{ready} ready for checks · {pending} pending review</>}</p>
+      <div className="dash-actions">
+        <Link href="/defects#new" className="action"><Plus size={16} />New defect</Link>
+        <Link href="/upload" className="action"><UploadCloud size={16} />Upload PDF</Link>
       </div>
+    </header>
+    <div className="dash-stats">
+      <Link href="/documents" className="card dash-stat">
+        <h2><ShieldCheck />Certified warranties<ArrowUpRight /></h2>
+        <strong><Counter value={docs.data && ready} /></strong>
+        <small>{limited ? "In the latest " + rows.length + " uploads" : "Ready for coverage checks"}</small>
+      </Link>
+      {canReview ? <Link className="card dash-stat" href="/review">
+        <h2><ClipboardCheck />Review queue<ArrowUpRight /></h2>
+        <strong><Counter value={queue.count} /></strong><small>{queue.error || "Pending human review"}</small>
+      </Link> : <Link className="card dash-stat" href="/documents">
+        <h2><Clock3 />Pending review<ArrowUpRight /></h2>
+        <strong><Counter value={docs.data && pending} /></strong>
+        <small>{limited ? "In the latest " + rows.length + " uploads" : "Your uploads"}</small>
+      </Link>}
+      <Link className="card dash-stat" href="/defects">
+        <h2><Gauge />Defect reports<ArrowUpRight /></h2>
+        <strong><Counter value={reports.data?.length} /></strong>
+        <small>{covered == null ? "View reports" : covered + " covered"}</small>
+      </Link>
+      {user?.role === "admin" && <section className="card dash-stat">
+        <h2><Wallet />AI cost today<Link href="/analytics" aria-label="Analytics"><ArrowUpRight /></Link></h2>
+        <ListState count={cost.data ? 1 : undefined} error={cost.error}>No cost data</ListState>
+        {cost.data && <>
+          <div className="dash-value"><strong className="tnum">{formatUsd(cost.data.today_usd)}</strong>
+            {!!history.data?.length && <Sparkline values={history.data.slice(-7)} />}
+          </div>
+          <small>This month · {formatUsd(cost.data.month_usd)}</small>
+        </>}
+      </section>}
     </div>
-  );
-}
-
-function Th({ children, align }: { children: React.ReactNode; align?: "right" }) {
-  return (
-    <th
-      style={{
-        textAlign: align || "left",
-        fontSize: 9.5,
-        letterSpacing: "0.12em",
-        textTransform: "uppercase",
-        color: "var(--text-muted)",
-        fontWeight: 600,
-        padding: "9px 18px",
-        background: "var(--bg-raised)",
-        borderBottom: "1px solid var(--border)",
-      }}
-    >
-      {children}
-    </th>
-  );
-}
-
-function Td({ children, align }: { children: React.ReactNode; align?: "right" }) {
-  return (
-    <td
-      style={{
-        textAlign: align || "left",
-        padding: "10px 18px",
-        borderBottom: "1px solid var(--border)",
-        color: "var(--text-secondary)",
-        verticalAlign: "middle",
-      }}
-    >
-      {children}
-    </td>
-  );
+    <div className="dash-pair">
+      <section className="card dash-list">
+        <h2>Recent defects<Link href="/defects">View all <ArrowUpRight /></Link></h2>
+        <ListState count={reports.data?.length} error={reports.error}>No defects reported<Link href="/defects">Report a defect</Link></ListState>
+        {reports.data?.slice(0, 4).map(d => {
+          const { color, Icon } = decision(d.primaryDecision);
+          return <Link key={d.id} href={"/defects/" + d.id} className="dash-row">
+            <Icon style={{ color }} /><div><b>{d.reportedDefect}</b><small>{[d.year,d.make,d.model].filter(Boolean).join(" ") || "Vehicle not recorded"}</small></div>
+            <DecisionBadge value={d.primaryDecision} />
+          </Link>;
+        })}
+      </section>
+      <section className="card dash-list">
+        <h2>Document status<Link href="/documents">View all <ArrowUpRight /></Link></h2>
+        <ListState count={docs.data?.data.length} error={docs.error}>No uploads yet</ListState>
+        {rows.length > 0 && <div className="dash-chart">
+          <div className="status-chart" style={{ background: "conic-gradient(" + segments.join(",") + ")" }}>
+            <div><b className="tnum">{rows.length}</b><small>{limited ? "Latest uploads" : "Documents"}</small></div>
+          </div>
+          <div className="legend">
+            {Object.entries(statuses).map(([status, n]) => <div key={status}>
+              <DocumentStatusBadge status={status} /><b className="tnum">{n}</b>
+            </div>)}
+          </div>
+        </div>}
+      </section>
+    </div>
+    <section className="card dash-list">
+      <h2>Recent documents<Link href="/documents">View all <ArrowUpRight /></Link></h2>
+      <ListState count={docs.data?.data.length} error={docs.error}><Files />No documents yet<Link href="/upload">Upload a warranty</Link></ListState>
+      {rows.slice(0, 5).map(d => <Link key={d.id} href={"/documents/" + d.id} className="dash-row">
+        <FileText /><div><b>{d.originalFilename}</b><small>{d.coverageCount ?? 0} coverage components</small></div>
+        <DocumentStatusBadge status={documentStatus(d)} />
+      </Link>)}
+    </section>
+    {cost.data && <details className="card dash-cost">
+      <summary>Cost by stage</summary>
+      <div className="dash-row">Average per query<b>{formatUsd(cost.data.avg_per_query_usd)}</b></div>
+      {history.error && <div className="notice" role="alert">{history.error}</div>}
+      {!!history.data?.length && <><Sparkline values={history.data} /><small>Daily cost · last {history.data.length} days</small></>}
+      {stages.map(([key, usd]) => <div className="dash-row" key={key}>{key.replace(/_/g," ")}<b>{formatUsd(usd)}</b></div>)}
+    </details>}
+  </div>;
 }

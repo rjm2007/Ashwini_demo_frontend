@@ -130,10 +130,10 @@ function TravelingDot({ dot, isRunning }: { dot: Dot; isRunning: boolean }) {
 
   return (
     <motion.div
-      initial={{ left: `${dot.startX * 100}%`, top: `${dot.startY * 100}%`, opacity: 0.8, scale: 1 }}
+      initial={{ x: 0, y: 0, opacity: 0.8, scale: 1 }}
       animate={{
-        left: ["${dot.startX * 100}%", "85%", "85%"],
-        top: [`${dot.startY * 100}%`, "50%", "30%"],
+        x: [0, 36, 64],
+        y: [0, -6, -16],
         opacity: [0.8, 0.9, 0],
         scale: [1, 0.8, 0],
       }}
@@ -148,6 +148,7 @@ function TravelingDot({ dot, isRunning }: { dot: Dot; isRunning: boolean }) {
         width: 5,
         height: 5,
         borderRadius: "50%",
+        left: dot.startX * 100 + "%", top: dot.startY * 100 + "%",
         background: dot.color,
         zIndex: 3,
         pointerEvents: "none",
@@ -379,8 +380,8 @@ export default function StageIndexing({
               strokeWidth={0.5}
               opacity={0.5}
               strokeDasharray="4 4"
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
               transition={{ duration: 0.8, delay: i * 0.1 }}
             />
           ))}
@@ -426,10 +427,11 @@ export default function StageIndexing({
           }}
         >
           <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${progressPct}%` }}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: progressPct / 100 }}
             transition={{ duration: 0.3, ease }}
             style={{
+              width: "100%", transformOrigin: "left",
               height: "100%",
               borderRadius: "var(--r-pill)",
               background: allDone ? "var(--state-done)" : "var(--accent)",

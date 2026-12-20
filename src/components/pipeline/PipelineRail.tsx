@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+
 import { Check, X, ChevronRight, Loader2 } from "lucide-react";
 import type { StageState, StageId } from "./stageModel";
 import StepRow, { eventToStepRow } from "./StepRow";
@@ -10,10 +10,7 @@ import CertifyGate from "./CertifyGate";
 function StatusDotStage({ status }: { status: StageState["status"] }) {
   if (status === "done") {
     return (
-      <motion.div
-        initial={{ scale: 0.6 }}
-        animate={{ scale: 1 }}
-        transition={{ type: "spring", stiffness: 500, damping: 20 }}
+      <div className="animate-scale-in"
         style={{
           width: 22, height: 22, borderRadius: "50%",
           background: "var(--state-done)",
@@ -22,7 +19,7 @@ function StatusDotStage({ status }: { status: StageState["status"] }) {
         }}
       >
         <Check size={12} color="var(--accent-fg)" strokeWidth={3} />
-      </motion.div>
+      </div>
     );
   }
   if (status === "running") {
@@ -30,7 +27,7 @@ function StatusDotStage({ status }: { status: StageState["status"] }) {
       <div
         style={{
           width: 22, height: 22, borderRadius: "50%",
-          border: "2px solid var(--accent)",
+          border: "2px solid var(--info)",
           display: "flex", alignItems: "center", justifyContent: "center",
           flexShrink: 0, position: "relative",
         }}
@@ -39,10 +36,10 @@ function StatusDotStage({ status }: { status: StageState["status"] }) {
           className="animate-breathe"
           style={{
             position: "absolute", inset: -3, borderRadius: "50%",
-            border: "2px solid var(--accent)", opacity: 0.3,
+            border: "2px solid var(--info)", opacity: 0.3,
           }}
         />
-        <Loader2 size={12} color="var(--accent)" className="animate-spin" />
+        <Loader2 size={12} color="var(--info)" className="animate-spin" />
       </div>
     );
   }
@@ -88,7 +85,7 @@ function timingLabel(stage: StageState): { text: string; color: string } {
       color: "var(--state-done)",
     };
   }
-  if (stage.status === "running") return { text: "running…", color: "var(--accent)" };
+  if (stage.status === "running") return { text: "running…", color: "var(--info)" };
   if (stage.status === "failed") return { text: "failed", color: "var(--state-failed)" };
   return { text: "waiting", color: "var(--state-idle)" };
 }
@@ -98,8 +95,7 @@ interface PipelineRailProps {
   activeStageId: StageId | null;
   onStageClick: (id: StageId) => void;
   processingStatus: string;
-  isAdmin: boolean;
-  onCertify?: () => void;
+  repository: string;
 }
 
 export default function PipelineRail({
@@ -107,21 +103,16 @@ export default function PipelineRail({
   activeStageId,
   onStageClick,
   processingStatus,
-  isAdmin,
-  onCertify,
+  repository,
 }: PipelineRailProps) {
   const [expandedStage, setExpandedStage] = useState<StageId | null>(null);
-  const act2Started = stages.some(
-    (s) => s.subSteps.some((e) => e.act === 2 && e.status !== "idle")
-  );
-
   // Insert CertifyGate between stage 4 (sections) and stage 5 (schema)
   const gateIndex = stages.findIndex((s) => s.id === "schema");
 
   return (
-    <div
+    <div className="w-full max-h-72 md:max-h-none md:w-[clamp(230px,25vw,300px)]"
       style={{
-        width: 300, flexShrink: 0,
+        flexShrink: 0,
         background: "var(--bg-surface)",
         borderRight: "1px solid var(--border)",
         overflowY: "auto",
@@ -157,9 +148,7 @@ export default function PipelineRail({
               {i === gateIndex && (
                 <CertifyGate
                   processingStatus={processingStatus}
-                  isAdmin={isAdmin}
-                  act2Started={act2Started}
-                  onCertify={onCertify}
+                  repository={repository}
                 />
               )}
 
@@ -171,7 +160,7 @@ export default function PipelineRail({
                     marginLeft: 10, /* center under 22px dot */
                     background:
                       stages[i - 1].status === "done"
-                        ? "var(--accent)"
+                        ? "var(--state-done)"
                         : "var(--border)",
                     transition: "background 300ms ease",
                   }}
@@ -181,7 +170,11 @@ export default function PipelineRail({
               {/* Stage row */}
               <button
                 type="button"
-                onClick={() => onStageClick(stage.id)}
+                aria-expanded={hasSubSteps ? isExpanded : undefined}
+                onClick={() => {
+                  onStageClick(stage.id);
+                  setExpandedStage(isExpanded ? null : stage.id);
+                }}
                 style={{
                   display: "flex", alignItems: "center", gap: 10,
                   width: "100%",
@@ -229,22 +222,13 @@ export default function PipelineRail({
                       transition: "transform 150ms ease",
                       flexShrink: 0,
                     }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setExpandedStage(isExpanded ? null : stage.id);
-                    }}
                   />
                 )}
               </button>
 
               {/* Expanded sub-steps */}
-              <AnimatePresence>
-                {isExpanded && hasSubSteps && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              {isExpanded && hasSubSteps && (
+                  <div className="animate-fade-in"
                     style={{ overflow: "hidden", marginLeft: 32 }}
                   >
                     <div
@@ -254,15 +238,15 @@ export default function PipelineRail({
                         borderLeft: "2px solid var(--border-accent)",
                       }}
                     >
-                      {stage.subSteps
+                      {stage.subSteps.slice()
                         .sort((a, b) => a.sequence - b.sequence)
                         .map((ev) => (
-                          <StepRow key={ev.step_key} step={eventToStepRow(ev)} />
+                          <StepRow key={ev.id || ev.step_key} step={eventToStepRow(ev)} />
                         ))}
                     </div>
-                  </motion.div>
+                  </div>
                 )}
-              </AnimatePresence>
+
             </div>
           );
         })}

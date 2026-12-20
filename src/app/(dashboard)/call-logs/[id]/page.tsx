@@ -7,7 +7,7 @@ import { getCallLog } from "@/lib/api";
 import type { CallLog } from "@/lib/types";
 
 const COLORS = {
-  bgPage: "var(--bg-raised)",
+  bgPage: "var(--bg-page)",
   bgCard: "var(--bg-surface)",
   border: "var(--border)",
   textPrimary: "var(--text-primary)",
@@ -100,7 +100,7 @@ export default function CallLogDetailPage() {
   }
 
   return (
-    <div style={{ minHeight: "100%", background: COLORS.bgPage, padding: "32px 32px" }}>
+    <div style={{ minHeight: "100%", background: COLORS.bgPage, padding: "24px var(--gutter)", overflowWrap: "anywhere" }}>
       {/* Back button */}
       <button type="button" onClick={() => router.back()}
         style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 13, fontWeight: 500,
@@ -132,7 +132,7 @@ export default function CallLogDetailPage() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 0 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px),1fr))", gap: 16, marginBottom: 0 }}>
         {/* Left column */}
         <div>
           {/* Summary */}

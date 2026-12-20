@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, FileText } from "lucide-react";
 import { buildCitationMap } from "./CitationChip";
 import type { EvidencePayload } from "../../lib/types";
@@ -43,7 +42,7 @@ function SourceCard({
       {/* Card header — always visible */}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open} onClick={() => setOpen((v) => !v)}
         style={{
           width: "100%",
           display: "flex",
@@ -105,24 +104,17 @@ function SourceCard({
         </span>
 
         {/* Expand chevron */}
-        <motion.span
-          animate={{ rotate: open ? 180 : 0 }}
-          transition={{ duration: 0.18 }}
+        <span
           style={{ flexShrink: 0 }}
         >
-          <ChevronDown size={13} color="var(--text-muted)" />
-        </motion.span>
+          <ChevronDown style={{ transform: open ? "rotate(180deg)" : undefined }} size={13} color="var(--text-muted)" />
+        </span>
       </button>
 
       {/* Expanded chunk text */}
-      <AnimatePresence initial={false}>
         {open && (
-          <motion.div
+          <div className="animate-slide-in"
             key="body"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             style={{ overflow: "hidden" }}
           >
             <div
@@ -157,9 +149,8 @@ function SourceCard({
                 })()}
               </p>
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 }
@@ -199,7 +190,7 @@ export default function SourcesPanel({
       {/* Toggle header */}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open} onClick={() => setOpen((v) => !v)}
         style={{
           display: "flex",
           alignItems: "center",
@@ -231,22 +222,15 @@ export default function SourcesPanel({
         >
           ({sources.length})
         </span>
-        <motion.span
-          animate={{ rotate: open ? 180 : 0 }}
-          transition={{ duration: 0.18 }}
+        <span
         >
-          <ChevronDown size={12} color="var(--text-muted)" />
-        </motion.span>
+          <ChevronDown style={{ transform: open ? "rotate(180deg)" : undefined }} size={12} color="var(--text-muted)" />
+        </span>
       </button>
 
-      <AnimatePresence initial={false}>
         {open && (
-          <motion.div
+          <div className="animate-slide-in"
             key="sources"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             style={{ overflow: "hidden" }}
           >
             <div
@@ -280,9 +264,8 @@ export default function SourcesPanel({
                 </button>
               )}
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
     </div>
   );
 }

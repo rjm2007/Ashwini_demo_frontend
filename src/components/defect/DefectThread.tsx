@@ -24,6 +24,7 @@ export default function DefectThread({
 }) {
   const [messages, setMessages] = useState<DefectMessage[]>(defect.messages || []);
   const [draft, setDraft] = useState("");
+  const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -32,35 +33,31 @@ export default function DefectThread({
   // rail off-screen as soon as the thread loaded.
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [messages.length, sending]);
 
   const send = async () => {
     const content = draft.trim();
     if (!content || sending) return;
-    setDraft("");
+    setError("");
     setSending(true);
-    setMessages((prev) => [...prev, { id: `tmp-${Date.now()}`, role: "user", content }]);
+    const pending: DefectMessage = { id: "tmp-" + Date.now(), role: "user", content };
+    setMessages(prev => [...prev, pending]);
     try {
       const res = await sendDefectMessage(defect.id, content);
       setMessages((prev) => [...prev, res.data]);
+      setDraft("");
       onMessageSent();
-    } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          role: "assistant",
-          content: "Sorry — that didn't go through. Check the connection and try again.",
-        },
-      ]);
+    } catch (err: any) {
+      setMessages(prev => prev.filter(message => message !== pending));
+      setError(String(err.response?.data?.message || "Could not send. Check your connection and try again."));
     } finally {
       setSending(false);
     }
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void send();
     }
@@ -75,7 +72,7 @@ export default function DefectThread({
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
-          padding: "22px 26px",
+          padding: "18px clamp(10px, 1.4vw, 22px)",
           display: "flex",
           flexDirection: "column",
           gap: 18,
@@ -129,7 +126,7 @@ export default function DefectThread({
 
               <div
                 style={{
-                  maxWidth: isUser ? "72%" : "80%",
+                  maxWidth: isUser ? "78%" : "90%", minWidth: 0, overflowWrap: "anywhere",
                   background: isUser ? "var(--accent)" : "var(--bg-surface)",
                   border: isUser ? "none" : "1px solid var(--border)",
                   borderRadius: isUser ? "12px 12px 4px 12px" : "12px 12px 12px 4px",
@@ -144,7 +141,7 @@ export default function DefectThread({
                 {isUser ? (
                   msg.content
                 ) : isMultiDecision ? (
-                  <ClauseResultsCard data={structured as never} />
+                  <ClauseResultsCard data={{ ...(structured as object), document_id: defect.documentId } as never} />
                 ) : (
                   <AnswerMarkdown text={msg.content} />
                 )}
@@ -197,13 +194,14 @@ export default function DefectThread({
 
       </div>
 
+      {error && <div role="alert" className="notice">{error}</div>}
       {/* Composer */}
       <div
         style={{
           flexShrink: 0,
           borderTop: "1px solid var(--border)",
           background: "var(--bg-surface)",
-          padding: "13px 26px 17px",
+          padding: "14px",
         }}
       >
         <div
@@ -218,15 +216,16 @@ export default function DefectThread({
           }}
         >
           <textarea
-            value={draft}
+            aria-label="Ask about this decision"
+            value={sending ? "" : draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
             rows={1}
             disabled={sending}
-            placeholder="Ask about this decision, the clause it used, or what would change it…"
+            placeholder="Ask about this decision…"
             style={{
               flex: 1,
-              resize: "none",
+              minWidth: 0, resize: "none",
               border: "none",
               outline: "none",
               background: "transparent",

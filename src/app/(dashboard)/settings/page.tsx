@@ -7,7 +7,7 @@ import { listVapiAgents, getVapiAgentPrompt, updateVapiAgentPrompt } from "@/lib
 import BandHeader from "@/components/layout/BandHeader";
 
 const COLORS = {
-  bgPage: "var(--bg-raised)",
+  bgPage: "var(--bg-page)",
   bgCard: "var(--bg-surface)",
   border: "var(--border)",
   textPrimary: "var(--text-primary)",
@@ -26,6 +26,7 @@ interface VapiAgentOption {
 }
 
 export default function SettingsPage() {
+  const [loadingAgents, setLoadingAgents] = useState(true);
   const [agents, setAgents] = useState<VapiAgentOption[]>([]);
   const [selectedKey, setSelectedKey] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -41,18 +42,22 @@ export default function SettingsPage() {
         setAgents(list);
         if (list.length > 0) setSelectedKey(list[0].key);
       })
-      .catch(() => setError("Could not load the list of agents."));
+      .catch(err => setError(String(err.response?.data?.message || "Could not load the list of agents.")))
+      .finally(() => setLoadingAgents(false));
   }, []);
 
   useEffect(() => {
     if (!selectedKey) return;
     setError("");
     setSaved(false);
+    let active = true;
     setLoadingPrompt(true);
+    setPrompt("");
     getVapiAgentPrompt(selectedKey)
-      .then((res) => setPrompt(res.data?.prompt || ""))
-      .catch(() => setError("Could not load this agent's current prompt from Vapi."))
-      .finally(() => setLoadingPrompt(false));
+      .then(res => { if (active) setPrompt(res.data?.prompt || ""); })
+      .catch(err => { if (active) setError(String(err.response?.data?.message || "Could not load this prompt.")); })
+      .finally(() => { if (active) setLoadingPrompt(false); });
+    return () => { active = false; };
   }, [selectedKey]);
 
   const onSave = async () => {
@@ -75,15 +80,15 @@ export default function SettingsPage() {
         title="Settings"
         subtitle="Voice agents and the prompts they follow. Changes apply to the next call."
       />
-      <div style={{ padding: "28px 24px", display: "flex", justifyContent: "center" }}>
-      <div style={{ width: "100%", maxWidth: 680 }}>
+      <div style={{ padding: "24px var(--gutter)", display: "flex", justifyContent: "center" }}>
+      <div style={{ width: "100%", maxWidth: 900 }}>
         <div
           style={{
             background: COLORS.bgCard,
             borderRadius: 20,
             border: `1px solid ${COLORS.border}`,
             boxShadow: "0 1px 2px rgba(13,16,23,0.04), 0 8px 24px rgba(13,16,23,0.06)",
-            padding: "32px 28px",
+            padding: "clamp(16px, 3vw, 28px)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
@@ -108,16 +113,16 @@ export default function SettingsPage() {
           <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: COLORS.textSecondary, marginBottom: 6 }}>
             Agent
           </label>
-          <select
+          <select aria-label="Agent"
             value={selectedKey}
             onChange={(e) => setSelectedKey(e.target.value)}
             style={{
               width: "100%", padding: "9px 12px", fontSize: 13, borderRadius: 10,
-              border: `1px solid ${COLORS.border}`, color: COLORS.textPrimary, background: COLORS.bgCard,
+              border: "1px solid var(--border-field)", color: COLORS.textPrimary, background: COLORS.bgCard,
               marginBottom: 20,
             }}
           >
-            {agents.length === 0 && <option value="">No agents configured</option>}
+            {agents.length === 0 && <option value="">{loadingAgents ? "Loading agents…" : "No agents configured"}</option>}
             {agents.map((a) => (
               <option key={a.key} value={a.key}>
                 {a.name}
@@ -129,17 +134,17 @@ export default function SettingsPage() {
             System prompt
           </label>
           <div style={{ position: "relative" }}>
-            <textarea
+            <textarea aria-label="System prompt"
               value={prompt}
               onChange={(e) => {
                 setPrompt(e.target.value);
                 setSaved(false);
               }}
               disabled={loadingPrompt || !selectedKey}
-              rows={16}
+              rows={12}
               style={{
-                width: "100%", padding: 14, fontSize: 13, lineHeight: 1.6, fontFamily: "monospace",
-                borderRadius: 12, border: `1px solid ${COLORS.border}`, color: COLORS.textPrimary,
+                width: "100%", padding: 14, fontSize: 13, lineHeight: 1.6, fontFamily: "inherit",
+                borderRadius: 12, border: "1px solid var(--border-field)", color: COLORS.textPrimary,
                 background: loadingPrompt ? "var(--bg-raised)" : COLORS.bgCard, resize: "vertical", boxSizing: "border-box",
               }}
             />
@@ -147,7 +152,7 @@ export default function SettingsPage() {
               <div
                 style={{
                   position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center",
-                  background: "rgba(13,16,23,0.6)", borderRadius: 12,
+                  background: "var(--bg-sunk)", borderRadius: 12,
                 }}
               >
                 <Loader2 size={22} color={COLORS.accent} className="animate-spin" />
@@ -178,7 +183,7 @@ export default function SettingsPage() {
           </div>
 
           {error && (
-            <div
+            <div role="alert"
               style={{
                 marginTop: 16, padding: "10px 14px", borderRadius: 10,
                 background: COLORS.failedSoft, color: COLORS.failed, fontSize: 12.5,

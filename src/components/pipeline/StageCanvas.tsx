@@ -48,8 +48,8 @@ function deriveStats(stages: StageState[]) {
 
   return {
     pageCount,
-    chunkCount: chunkCount ?? embeddingCount,
-    embeddingCount: embeddingCount ?? chunkCount,
+    chunkCount,
+    embeddingCount,
     totalDurationMs: totalDuration,
   };
 }
@@ -73,6 +73,21 @@ export default function StageCanvas({
   const progressPct = Math.round((doneCount / totalCount) * 100);
 
   const renderVisual = () => {
+    if (activeStage?.status === "failed" || activeStage?.status === "waiting") {
+      return <div className="notice" role={activeStage.status === "failed" ? "alert" : "status"}>
+        {activeStage.label} · {activeStage.status === "failed" ? "Processing failed" : "Waiting to start"}
+      </div>;
+    }
+    const missingStats = (stageId === "embeddings" && stats.chunkCount == null)
+      || (stageId === "indexing" && stats.embeddingCount == null)
+      || (["parsing", "structure"].includes(stageId) && stats.pageCount == null);
+    if (stageId !== "complete" && (missingStats || !activeStage?.subSteps.length)) {
+      return <section className="text-sm">
+        <h3 className="font-semibold">{activeStage?.label}</h3>
+        <p className="mt-2 text-[var(--text-secondary)]">{isRunning ? "In progress" : "Completed"}</p>
+        {activeStage?.subSteps.map(step => <p key={step.id || step.step_key} className="mt-2">{step.step_label} · {step.status}</p>)}
+      </section>;
+    }
     switch (stageId) {
       case "received":
         return (
@@ -153,6 +168,9 @@ export default function StageCanvas({
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             style={{ flex: 1 }}
           >
+            {!!activeStage?.subSteps.length && ["running", "done"].includes(activeStage.status) && stageId !== "received" && stageId !== "complete" && (
+              <p className="text-xs text-[var(--text-muted)] mb-4">Stage illustration · See the event log for document details.</p>
+            )}
             {renderVisual()}
           </motion.div>
         </AnimatePresence>
@@ -176,10 +194,11 @@ export default function StageCanvas({
           }}
         >
           <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${progressPct}%` }}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: progressPct / 100 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             style={{
+              width: "100%", transformOrigin: "left",
               height: "100%", borderRadius: "var(--r-pill)",
               background: progressPct >= 100 ? "var(--state-done)" : "var(--accent)",
             }}
@@ -189,7 +208,7 @@ export default function StageCanvas({
         {/* Inline stats */}
         <div
           style={{
-            display: "flex", alignItems: "center", gap: 24,
+            display: "flex", alignItems: "center", flexWrap: "wrap", gap: 16,
             fontSize: 12, color: "var(--text-muted)",
           }}
         >

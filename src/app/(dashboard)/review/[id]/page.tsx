@@ -10,23 +10,23 @@ function StatusBanner({ finalStatus }: { finalStatus?: string }) {
   let bg = "var(--info-bg)";
   let border = "var(--info-bg)";
   let color = "var(--info)";
-  let text = "🔵 Awaiting Reviewer Approval";
+  let text = "Pending reviewer approval";
 
   if (status === "reviewer_approved") {
-    bg = "var(--warning-bg)";
-    border = "var(--warning)";
-    color = "var(--warning)";
-    text = "🟡 Awaiting Admin Final Approval";
+    bg = "var(--info-bg)";
+    border = "var(--info)";
+    color = "var(--info)";
+    text = "Pending final approval";
   } else if (status === "certified") {
     bg = "var(--success-bg)";
     border = "var(--success-bg)";
     color = "var(--state-done)";
-    text = "✅ Document Certified";
+    text = "Document certified";
   } else if (status === "rejected") {
     bg = "var(--error-bg)";
     border = "var(--state-failed)";
     color = "var(--state-failed)";
-    text = "❌ Document Rejected";
+    text = "Document rejected";
   }
 
   return (
@@ -50,13 +50,19 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
   const [state, setState] = useState<any>(null);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [pdfError, setPdfError] = useState("");
   const [message, setMessage] = useState("");
 
   const refresh = async () => {
     const [docResponse, stateResponse, urlResponse] = await Promise.all([
       api.get(`/documents/${params.id}`),
       api.get(`/review/${params.id}/state`),
-      api.get(`/documents/${params.id}/pdf-url`).catch(() => ({ data: { url: "" } }))
+      api.get(`/documents/${params.id}/pdf-url`).catch(err => {
+        setPdfError(String(err.response?.data?.message || "No PDF preview available."));
+        return { data: { url: "" } };
+      })
     ]);
     setDocument(docResponse.data);
     setState(stateResponse.data);
@@ -64,7 +70,8 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
   };
 
   useEffect(() => {
-    refresh().catch(() => {
+    refresh().catch(err => {
+      setLoadError(String(err.response?.data?.message || "Could not load this review."));
       setDocument(null);
       setState(null);
     });
@@ -74,6 +81,7 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
   const runAction = async (kind: "reviewer-approve" | "admin-approve" | "reject") => {
     if (!window.confirm("Are you sure?")) return;
     setBusy(true);
+    setFailed(false);
     setMessage("");
     try {
       if (kind === "reject") {
@@ -91,12 +99,23 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
       }
       await refresh();
       setMessage("Action completed successfully.");
-    } catch {
-      setMessage("Action failed. Please try again.");
+    } catch (err: unknown) {
+      setFailed(true);
+      // Show the server's reason (e.g. "A certified warranty for Volvo VNL 2020
+      // already exists.") instead of a generic retry prompt that would fail again.
+      const e = err as { response?: { data?: { message?: string | string[] } } };
+      const serverMessage = e?.response?.data?.message;
+      setMessage(
+        (Array.isArray(serverMessage) ? serverMessage.join(" ") : serverMessage) ||
+          "Action failed. Please try again."
+      );
     } finally {
       setBusy(false);
     }
   };
+
+  if (loadError) return <div role="alert" className="notice m-6">{loadError}</div>;
+  if (!document || !state) return <div role="status" className="card p-8 m-6 animate-breathe">Loading review…</div>;
 
   const textareaStyle = {
     width: "100%",
@@ -104,16 +123,16 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
     border: "1px solid var(--border)",
     borderRadius: 8,
     fontSize: 14,
-    fontFamily: "DM Sans, sans-serif",
+    fontFamily: "inherit", background: "var(--bg-sunk)",
     resize: "vertical" as const,
     minHeight: 72,
     boxSizing: "border-box" as const
   };
 
   return (
-    <div className="animate-page-in">
+    <div className="animate-page-in library">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-        <div className="card lg:w-[55%]" style={{ overflow: "hidden", flexShrink: 0 }}>
+        <div className="card lg:w-[52%] lg:sticky lg:top-[76px]" style={{ overflow: "hidden", flexShrink: 0 }}>
           <div
             style={{
               display: "flex",
@@ -127,19 +146,19 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
               {document?.originalFilename || "PDF Preview"}
             </span>
             {pdfUrl ? (
-              <a href={pdfUrl} target="_blank" rel="noreferrer" style={{ color: "var(--text-muted)" }}>
+              <a aria-label="Open PDF in a new tab" href={pdfUrl} target="_blank" rel="noreferrer" style={{ color: "var(--text-muted)" }}>
                 <Download size={14} />
               </a>
             ) : null}
           </div>
           {pdfUrl ? (
-            <iframe title="pdf" src={pdfUrl} style={{ width: "100%", height: 560, border: "none" }} />
+            <iframe title="pdf" src={pdfUrl} style={{ width: "100%", height: "min(76dvh,880px)", border: "none" }} />
           ) : (
-            <p style={{ padding: 24, color: "var(--text-muted)" }}>No PDF preview.</p>
+            <p style={{ padding: 24, color: "var(--text-muted)" }}>{pdfError || "No PDF preview available."}</p>
           )}
         </div>
 
-        <div className="lg:w-[45%] lg:min-w-0">
+        <div className="lg:flex-1 lg:min-w-0">
           <StatusBanner finalStatus={state?.finalStatus} />
 
           <p
@@ -159,9 +178,9 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
 
             {message ? (
               <p
-                className="mb-3 text-sm"
+                role={failed ? "alert" : "status"} className="mb-3 text-sm"
                 style={{
-                  color: message.includes("failed") ? "var(--state-failed)" : "var(--state-done)"
+                  color: failed ? "var(--state-failed)" : "var(--state-done)"
                 }}
               >
                 {message}
@@ -170,11 +189,11 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
 
             {(state?.canReviewerApprove || state?.canAdminApprove || state?.canReject) && (
               <>
-                <label className="mb-1 block text-sm" style={{ color: "var(--text-secondary)" }}>
+                <label htmlFor="review-comment" className="mb-1 block text-sm" style={{ color: "var(--text-secondary)" }}>
                   Add a comment (optional)
                 </label>
                 <textarea
-                  value={comment}
+                  id="review-comment" value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   placeholder="Describe your decision..."
                   rows={3}
@@ -201,7 +220,7 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
                     width: "100%",
                     padding: "10px",
                     backgroundColor: busy ? "var(--bg-raised)" : "var(--accent)",
-                    color: "white",
+                    color: busy ? "var(--text-secondary)" : "var(--accent-fg)",
                     border: "none",
                     borderRadius: 8,
                     fontWeight: 600,
@@ -220,7 +239,7 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
                     width: "100%",
                     padding: "10px",
                     backgroundColor: busy ? "var(--bg-raised)" : "var(--state-done)",
-                    color: "white",
+                    color: busy ? "var(--text-secondary)" : "var(--accent-fg)",
                     border: "none",
                     borderRadius: 8,
                     fontWeight: 600,

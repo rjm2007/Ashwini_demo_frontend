@@ -1,66 +1,18 @@
-export default function CertifyGate({
-  processingStatus,
-  isAdmin,
-  act2Started,
-  onCertify
-}: {
+export default function CertifyGate({ repository, processingStatus }: {
+  repository: string;
   processingStatus: string;
-  isAdmin: boolean;
-  act2Started: boolean;
-  onCertify?: () => void;
 }) {
-  let label = "Certified";
-  let clickable = false;
-
-  if (processingStatus === "awaiting_certification") {
-    if (isAdmin) {
-      label = "Certify to continue →";
-      clickable = true;
-    } else {
-      label = "Awaiting admin certification";
-    }
-  } else if (act2Started && processingStatus !== "processing_complete") {
-    label = "Certified · Act 2 running";
-  } else if (act2Started || processingStatus === "processing_complete") {
-    label = "Certified";
-  }
-
+  // Display the human decision here. The approval form owns certification.
+  const label = repository === "rejected" ? "Review rejected"
+    : repository === "archived" ? "Archived"
+    : repository === "certified" ? "Certified"
+    : processingStatus === "awaiting_certification" ? "Waiting for review"
+    : "Human review required";
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "16px 0" }}>
-      <div style={{ flex: 1, height: 1, background: "var(--gate-color)", opacity: 0.4 }} />
-      {clickable ? (
-        <button
-          type="button"
-          onClick={onCertify}
-          style={{
-            fontSize: 11,
-            fontWeight: 500,
-            padding: "4px 10px",
-            borderRadius: 99,
-            background: "var(--gate-bg)",
-            border: "1px solid var(--gate-color)",
-            color: "var(--gate-color)",
-            cursor: "pointer"
-          }}
-        >
-          {label}
-        </button>
-      ) : (
-        <span
-          style={{
-            fontSize: 11,
-            fontWeight: 500,
-            padding: "4px 10px",
-            borderRadius: 99,
-            background: "var(--gate-bg)",
-            border: "1px solid var(--gate-color)",
-            color: "var(--gate-color)"
-          }}
-        >
-          {label}
-        </span>
-      )}
-      <div style={{ flex: 1, height: 1, background: "var(--gate-color)", opacity: 0.4 }} />
+    <div className="flex items-center gap-3 my-4">
+      <div className="flex-1 h-px bg-[var(--border)]" />
+      <span className="text-xs text-[var(--text-secondary)]">{label}</span>
+      <div className="flex-1 h-px bg-[var(--border)]" />
     </div>
   );
 }

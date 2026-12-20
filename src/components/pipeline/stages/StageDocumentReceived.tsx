@@ -67,8 +67,8 @@ function ValidationItem({
 
       {/* Text — fades muted → secondary */}
       <motion.span
-        initial={{ color: "var(--text-muted)" }}
-        animate={{ color: "var(--text-secondary)" }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
         transition={{ duration: 0.35, delay: delay + 0.1 }}
         style={{
           fontFamily: "Inter, sans-serif",

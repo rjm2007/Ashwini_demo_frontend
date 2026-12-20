@@ -6,7 +6,7 @@ import { listVapiAgents, startCallLog, getVapiPublicConfig } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 
 const COLORS = {
-  bgPage: "var(--bg-raised)",
+  bgPage: "var(--bg-page)",
   bgCard: "var(--bg-surface)",
   border: "var(--border)",
   textPrimary: "var(--text-primary)",
@@ -268,7 +268,7 @@ export default function CallPage() {
       style={{
         minHeight: "100%",
         background: COLORS.bgPage,
-        padding: "40px 24px",
+        padding: "clamp(24px, 6vw, 72px) var(--gutter)",
         display: "flex",
         justifyContent: "center",
       }}
@@ -279,8 +279,8 @@ export default function CallPage() {
             background: COLORS.bgCard,
             borderRadius: 20,
             border: `1px solid ${COLORS.border}`,
-            boxShadow: "0 1px 2px rgba(13,16,23,0.04), 0 8px 24px rgba(13,16,23,0.06)",
-            padding: "32px 28px",
+            boxShadow: "var(--shadow-md)",
+            padding: "clamp(16px, 3vw, 28px)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
@@ -377,7 +377,7 @@ export default function CallPage() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    boxShadow: "0 10px 28px rgba(240,166,74,0.35)",
+                    boxShadow: "0 0 0 12px var(--accent-dim), var(--shadow-accent)",
                   }}
                 >
                   <Phone size={32} />

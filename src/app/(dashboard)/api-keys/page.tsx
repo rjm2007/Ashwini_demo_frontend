@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  KeyRound,
   Save,
   Loader2,
   CheckCircle2,
@@ -16,6 +15,7 @@ import {
 } from "lucide-react";
 import { listApiKeys, saveApiKey, clearApiKey, testApiKey } from "@/lib/api";
 import type { ApiKeyStatus } from "@/lib/types";
+import BandHeader from "@/components/layout/BandHeader";
 import { useAuth } from "@/hooks/useAuth";
 
 /**
@@ -185,6 +185,7 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <div style={{ position: "relative", flex: "1 1 260px", minWidth: 200 }}>
           <input
+            aria-label={status.label}
             type={status.isSecret && !reveal ? "password" : "text"}
             value={value}
             onChange={(e) => setValue(e.target.value)}
@@ -197,8 +198,8 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
               fontSize: 13,
               fontFamily: "'IBM Plex Mono', monospace",
               borderRadius: 8,
-              border: `1px solid ${COLORS.border}`,
-              background: "var(--bg-surface)",
+              border: "1px solid var(--border-field)",
+              background: "var(--bg-sunk)",
               color: COLORS.textPrimary,
               outline: "none",
               boxSizing: "border-box",
@@ -263,8 +264,8 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
               gap: 6,
               padding: "9px 16px",
               borderRadius: 8,
-              border: `1px solid ${COLORS.border}`,
-              background: "var(--bg-surface)",
+              border: "1px solid var(--border-field)",
+              background: "var(--bg-sunk)",
               color: COLORS.textPrimary,
               fontSize: 13,
               fontWeight: 500,
@@ -289,8 +290,8 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
               gap: 6,
               padding: "9px 12px",
               borderRadius: 8,
-              border: `1px solid ${COLORS.border}`,
-              background: "var(--bg-surface)",
+              border: "1px solid var(--border-field)",
+              background: "var(--bg-sunk)",
               color: COLORS.failed,
               fontSize: 13,
               fontWeight: 500,
@@ -450,9 +451,9 @@ export default function ApiKeysPage() {
       .then((res) => setKeys(res.data || []))
       .catch((err) =>
         setError(
-          err?.response?.status === 403
+          String(err?.response?.data?.message || (err?.response?.status === 403
             ? "API keys can only be managed by an admin."
-            : "Could not load API keys from the server."
+            : "Could not load API keys from the server."))
         )
       )
       .finally(() => setLoading(false));
@@ -473,29 +474,9 @@ export default function ApiKeysPage() {
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 1400, margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 6 }}>
-        <div
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 10,
-            background: COLORS.accentSoft,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <KeyRound size={18} color={COLORS.accent} />
-        </div>
-        <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0, color: COLORS.textPrimary }}>API Keys</h1>
-      </div>
-      <p style={{ fontSize: 13, color: COLORS.textSecondary, margin: "0 0 24px", maxWidth: 720 }}>
-        Provider credentials used by the platform. Values are encrypted before they are stored and are never sent back
-        to the browser in full.
-      </p>
-
+    <div style={{ maxWidth: 1400, margin: "0 auto" }}>
+      <BandHeader title="API keys" subtitle="Manage provider credentials. Saved values are encrypted and masked in the browser." />
+      <div className="library">
       {loading && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, color: COLORS.textSecondary, fontSize: 13 }}>
           <Loader2 size={16} className="animate-spin" /> Loading…
@@ -503,7 +484,7 @@ export default function ApiKeysPage() {
       )}
 
       {!loading && error && (
-        <div
+        <div role="alert"
           style={{
             display: "flex",
             alignItems: "center",
@@ -521,6 +502,7 @@ export default function ApiKeysPage() {
         </div>
       )}
 
+      {!loading && !error && !keys.length && <p className="card p-6">No providers are configured.</p>}
       {ready && (
         // Two columns on wide screens so the page fills the width with content
         // that earns its place; collapses to one column below ~1080px.
@@ -543,6 +525,7 @@ export default function ApiKeysPage() {
         </div>
       )}
 
+      </div>
       <style jsx>{`
         @media (max-width: 1080px) {
           .api-keys-grid {

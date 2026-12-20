@@ -3,18 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, Clock, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { FileText, Clock } from "lucide-react";
 import api from "../../../lib/api";
 import DropZone from "../../../components/upload/DropZone";
-import StatusPill from "../../../components/ui/StatusPill";
+import DocumentStatusBadge, { documentStatus } from "@/components/DocumentStatusBadge";
 import type { DocumentItem } from "../../../lib/types";
 import BandHeader from "../../../components/layout/BandHeader";
-
-/* ── Lazy imports for new components ── */
-let UploadTips: React.ComponentType | null = null;
-let HowItWorks: React.ComponentType | null = null;
-try { UploadTips = require("../../../components/upload/UploadTips").default; } catch {}
-try { HowItWorks = require("../../../components/upload/HowItWorks").default; } catch {}
+import UploadTips from "../../../components/upload/UploadTips";
+import HowItWorks from "../../../components/upload/HowItWorks";
 
 function relativeDate(value?: string): string {
   if (!value) return "—";
@@ -35,141 +31,39 @@ function formatSize(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function statusIcon(status: string) {
-  if (status === "processing_complete")
-    return <CheckCircle2 size={14} style={{ color: "var(--state-done)" }} />;
-  if (status === "failed")
-    return <AlertCircle size={14} style={{ color: "var(--state-failed)" }} />;
-  return <Loader2 size={14} style={{ color: "var(--accent)" }} className="animate-spin" />;
-}
-
 export default function UploadPage() {
   const router = useRouter();
+  const [id, setId] = useState<string>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [recent, setRecent] = useState<DocumentItem[]>([]);
 
   useEffect(() => {
+    let active = true;
     api.get("/documents").then((r) => {
+      if (!active) return;
+      setError("");
       const list = (r.data.data || []) as DocumentItem[];
       setRecent(list.slice(0, 5));
-    });
-  }, []);
+    }).catch(e => { if (active) setError(String(e.response?.data?.message || "Could not load recent uploads.")); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id]);
 
   return (
     <div>
       <BandHeader
-        title="Upload"
-        subtitle="Drop a warranty PDF, a certificate or a repair invoice. The document type is detected for you."
+        title="Upload warranty"
+        subtitle="Drop a warranty PDF. A reviewer checks every upload before it can be used for defects."
       />
 
-      <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px 32px 32px" }}>
+      <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px var(--gutter)" }}>
 
-      {/* Main layout: dropzone left, tips right */}
-      <div style={{ display: "flex", gap: 24, alignItems: "flex-start" }}>
-        {/* Hero upload zone */}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <DropZone />
-        </div>
-
-        {/* Right rail: tips + how it works */}
-        <div style={{ width: 320, flexShrink: 0, display: "flex", flexDirection: "column", gap: 16 }}>
-          {UploadTips ? (
-            <UploadTips />
-          ) : (
-            <div
-              className="card"
-              style={{ padding: 20 }}
-            >
-              <h3
-                style={{
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: "var(--text-primary)",
-                  margin: "0 0 12px",
-                }}
-              >
-                Upload Tips
-              </h3>
-              {[
-                "PDF format only",
-                "Up to 100MB file size",
-                "Clear scans work best",
-                "Multi-page documents supported",
-                "AI will extract all key information",
-              ].map((tip, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "6px 0",
-                    fontSize: 13,
-                    color: "var(--text-secondary)",
-                  }}
-                >
-                  <CheckCircle2 size={14} style={{ color: "var(--state-done)", flexShrink: 0 }} />
-                  {tip}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {HowItWorks ? (
-            <HowItWorks />
-          ) : (
-            <div
-              className="card"
-              style={{ padding: 20 }}
-            >
-              <h3
-                style={{
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: "var(--text-primary)",
-                  margin: "0 0 12px",
-                }}
-              >
-                How it works
-              </h3>
-              {[
-                "Upload your document",
-                "AI processes and extracts",
-                "Review and approve",
-                "Ask questions",
-              ].map((step, i) => (
-                <div
-                  key={i}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: "8px 0",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: "50%",
-                      background: "var(--accent-soft)",
-                      color: "var(--accent)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {i + 1}
-                  </div>
-                  <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{step}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_270px] mb-5">
+        <DropZone onDocument={setId} />
+        <UploadTips />
       </div>
+      <HowItWorks id={id} />
 
       {/* Recent Uploads */}
       <div
@@ -207,7 +101,7 @@ export default function UploadPage() {
           </Link>
         </div>
 
-        {recent.length === 0 ? (
+        {loading ? <p role="status" className="p-4 animate-breathe">Loading uploads…</p> : error ? <p role="alert" className="notice">{error}</p> : recent.length === 0 ? (
           <div
             style={{
               padding: "32px 20px",
@@ -291,8 +185,7 @@ export default function UploadPage() {
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <StatusPill status={doc.processingStatus} />
-                {statusIcon(doc.processingStatus)}
+                <DocumentStatusBadge status={documentStatus(doc)} />
               </div>
             </button>
           ))

@@ -9,7 +9,7 @@ function SkeletonBox({ style }: { style?: React.CSSProperties }) {
       style={{
         backgroundColor: "var(--bg-raised)",
         borderRadius: 6,
-        animation: "pulse-dot 1.5s ease-in-out infinite",
+        animation: "breathe 1.5s ease-in-out infinite",
         ...style
       }}
     />
@@ -40,7 +40,7 @@ export default function LoadingSkeleton({ type, count = 3 }: LoadingSkeletonProp
               display: "flex",
               gap: 16,
               padding: "14px 16px",
-              backgroundColor: "white",
+              backgroundColor: "var(--bg-surface)",
               alignItems: "center"
             }}
           >

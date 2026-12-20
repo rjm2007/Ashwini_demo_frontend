@@ -22,15 +22,14 @@ interface SectionDef {
   tag: string;
   tagColor: string;
   tagBg: string;
-  items: number;
 }
 
 const SECTIONS: SectionDef[] = [
-  { name: "Coverage Information", tag: "Coverage clause", tagColor: "var(--accent)", tagBg: "rgba(240,166,74,0.10)", items: 14 },
-  { name: "Vehicle Data", tag: "Eligibility", tagColor: "var(--cat-vehicle)", tagBg: "rgba(111,168,245,0.10)", items: 8 },
-  { name: "Terms & Conditions", tag: "Definition", tagColor: "var(--cat-terms)", tagBg: "rgba(169,139,240,0.10)", items: 22 },
-  { name: "Exclusions", tag: "Exclusion", tagColor: "var(--cat-exclusions)", tagBg: "rgba(240,113,111,0.08)", items: 11 },
-  { name: "Claim Procedures", tag: "Claim procedure", tagColor: "var(--state-done)", tagBg: "rgba(84,201,141,0.10)", items: 6 },
+  { name: "Coverage Information", tag: "Coverage clause", tagColor: "var(--accent)", tagBg: "var(--accent-dim)" },
+  { name: "Vehicle Data", tag: "Eligibility", tagColor: "var(--cat-vehicle)", tagBg: "rgba(111,168,245,0.10)" },
+  { name: "Terms & Conditions", tag: "Definition", tagColor: "var(--cat-terms)", tagBg: "rgba(169,139,240,0.10)" },
+  { name: "Exclusions", tag: "Exclusion", tagColor: "var(--cat-exclusions)", tagBg: "rgba(240,113,111,0.08)" },
+  { name: "Claim Procedures", tag: "Claim procedure", tagColor: "var(--state-done)", tagBg: "rgba(84,201,141,0.10)" },
 ];
 
 const ease: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -113,7 +112,7 @@ function SectionCard({
             left: 0,
             width: "50%",
             height: "100%",
-            background: "linear-gradient(90deg, transparent, rgba(240,166,74,0.06), transparent)",
+            background: "linear-gradient(90deg, transparent, var(--bg-selected), transparent)",
             pointerEvents: "none",
           }}
         />
@@ -155,9 +154,6 @@ function SectionCard({
               )}
             </AnimatePresence>
 
-            <span className="mono" style={{ fontSize: 11, color: "var(--text-muted)" }}>
-              {section.items} items
-            </span>
           </div>
         </div>
 
@@ -230,7 +226,7 @@ function SchemaStack({ visible }: { visible: boolean }) {
         Master Schema
       </div>
       <div className="mono" style={{ fontSize: 10, color: "var(--text-muted)" }}>
-        Assembling…
+        Example structure
       </div>
 
       {/* Stacked chips representing collected sections */}
@@ -286,7 +282,6 @@ export default function StageSectionExtraction({
     return () => clearTimeout(timer);
   }, [revealedCount, isRunning]);
 
-  const totalItems = SECTIONS.reduce((s, sec) => s + sec.items, 0);
 
   return (
     <div>
@@ -307,32 +302,8 @@ export default function StageSectionExtraction({
             letterSpacing: "0.04em",
           }}
         >
-          Section Extraction
+          Example warranty sections
         </div>
-        <div className="mono" style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          Sections extracted{" "}
-          <span style={{ color: "var(--accent)", fontWeight: 600 }}>{revealedCount}</span>
-          /{SECTIONS.length} · Items{" "}
-          <span style={{ fontWeight: 600, color: "var(--text-secondary)" }}>{totalItems}</span>
-        </div>
-      </div>
-
-      {/* Progress bar */}
-      <div
-        style={{
-          height: 4, borderRadius: "var(--r-pill)",
-          background: "var(--bg-hover)", marginBottom: 16, overflow: "hidden",
-        }}
-      >
-        <motion.div
-          initial={{ width: 0 }}
-          animate={{ width: `${(revealedCount / SECTIONS.length) * 100}%` }}
-          transition={{ duration: 0.5, ease }}
-          style={{
-            height: "100%", borderRadius: "var(--r-pill)",
-            background: "var(--accent)",
-          }}
-        />
       </div>
 
       {/* Layout: section cards + schema stack */}

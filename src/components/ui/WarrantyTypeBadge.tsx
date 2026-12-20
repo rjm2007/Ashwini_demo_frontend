@@ -12,8 +12,8 @@ export default function WarrantyTypeBadge({ warrantyType }: { warrantyType?: str
         fontWeight: 700,
         padding: "2px 10px",
         borderRadius: 999,
-        color: isNonStandard ? "var(--warning)" : "var(--accent-hover)",
-        background: isNonStandard ? "var(--warning)26" : "var(--accent-hover)26"
+        color: isNonStandard ? "var(--warning)" : "var(--text-secondary)",
+        background: isNonStandard ? "var(--warning-bg)" : "var(--neu-bg)"
       }}
     >
       {isNonStandard ? "Non-Standard" : "Standard"}

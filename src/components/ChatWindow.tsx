@@ -20,20 +20,23 @@ function formatTime(value?: string): string | undefined {
   }
 }
 
-export default function ChatWindow({ sessionId }: { sessionId: string }) {
-  const { messages, sendMessage, loadingHistory, sending } = useChat(sessionId);
+export default function ChatWindow({ sessionId, documentId }: { sessionId: string; documentId: string }) {
+  const { error, messages, sendMessage, loadingHistory, sending } = useChat(sessionId, documentId);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const onSend = async (override?: string) => {
     const value = (override ?? input).trim();
-    if (!value || sending || !sessionId || sessionId === "new") return;
+    if (!value || sending || loadingHistory || !sessionId || sessionId === "new") return;
+    if (!await sendMessage(value)) {
+      if (override && !input) setInput(override);
+      return;
+    }
     setInput("");
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
-    await sendMessage(value);
   };
 
   useEffect(() => {
@@ -49,18 +52,18 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
     target.style.height = `${Math.min(target.scrollHeight, 112)}px`;
   };
 
-  const empty = !loadingHistory && messages.length === 0 && !sending;
-  const canSend = input.trim().length > 0 && !sending;
+  const empty = !error && !loadingHistory && messages.length === 0 && !sending;
+  const canSend = input.trim().length > 0 && !sending && !loadingHistory;
 
   return (
-    <div style={{ height: "calc(100vh - 64px)", display: "flex", flexDirection: "column" }}>
+    <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
       <div
         ref={scrollRef}
         style={{
           flex: 1,
           overflowY: "auto",
           padding: 16,
-          backgroundColor: "var(--bg-raised)"
+          backgroundColor: "var(--bg-page)"
         }}
       >
         {loadingHistory ? (
@@ -91,7 +94,7 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
                 marginBottom: 16
               }}
             >
-              <ShieldCheck size={28} color="white" />
+              <ShieldCheck size={28} color="var(--accent-fg)" />
             </div>
             <p style={{ fontSize: 18, fontWeight: 700, color: "var(--text-primary)" }}>Warranty AI</p>
             <p style={{ fontSize: 14, color: "var(--text-muted)", marginTop: 8, marginBottom: 20 }}>
@@ -105,7 +108,7 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
                   onClick={() => onSend(text)}
                   style={{
                     border: "1px solid var(--border)",
-                    backgroundColor: "white",
+                    backgroundColor: "var(--bg-surface)",
                     color: "var(--text-primary)",
                     padding: "8px 14px",
                     borderRadius: 99,
@@ -151,7 +154,7 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
             </div>
             <div
               style={{
-                backgroundColor: "white",
+                backgroundColor: "var(--bg-surface)",
                 border: "1px solid var(--border)",
                 borderRadius: 18,
                 padding: "12px 16px",
@@ -165,9 +168,10 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
         ) : null}
       </div>
 
+      {error && <p className="notice" role="alert">{error}</p>}
       <div
         style={{
-          backgroundColor: "white",
+          backgroundColor: "var(--bg-surface)",
           borderTop: "1px solid var(--border)",
           padding: "12px 16px",
           display: "flex",
@@ -176,11 +180,11 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
         }}
       >
         <textarea
-          ref={textareaRef}
-          value={input}
+          aria-label="Warranty question" ref={textareaRef}
+          value={input} readOnly={sending}
           onChange={handleInput}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
               onSend();
             }
@@ -195,7 +199,7 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
             fontSize: 14,
             resize: "none",
             outline: "none",
-            fontFamily: "DM Sans, sans-serif",
+            fontFamily: "inherit", background: "var(--bg-sunk)", minWidth: 0,
             maxHeight: 112
           }}
           onFocus={(e) => {
@@ -210,7 +214,7 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
         <button
           type="button"
           onClick={() => onSend()}
-          disabled={!canSend}
+          aria-label="Send question" disabled={!canSend}
           style={{
             width: 40,
             height: 40,
@@ -224,7 +228,7 @@ export default function ChatWindow({ sessionId }: { sessionId: string }) {
             backgroundColor: canSend ? "var(--accent)" : "var(--bg-raised)"
           }}
         >
-          <ArrowUp size={18} color={canSend ? "white" : "var(--text-muted)"} />
+          <ArrowUp size={18} color={canSend ? "var(--accent-fg)" : "var(--text-muted)"} />
         </button>
       </div>
     </div>

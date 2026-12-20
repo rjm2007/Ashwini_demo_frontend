@@ -112,8 +112,8 @@ function SuccessRing({ skipAnim }: { skipAnim: boolean }) {
           strokeWidth={RING_STROKE}
           strokeLinecap="round"
           strokeDasharray={CIRCUMFERENCE}
-          initial={skipAnim ? false : { strokeDashoffset: CIRCUMFERENCE }}
-          animate={{ strokeDashoffset: 0 }}
+          initial={skipAnim ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
           transition={
             skipAnim
               ? { duration: 0 }
@@ -275,11 +275,11 @@ function StatItem({
 /* ------------------------------------------------------------------ */
 
 export default function StageCompletion({
-  pageCount = 0,
-  chunkCount = 0,
-  embeddingCount = 0,
+  pageCount,
+  chunkCount,
+  embeddingCount,
   processingTime = "—",
-  confidence = 0,
+  confidence,
   onViewSummary,
   onAskQuestions,
   docId,
@@ -309,7 +309,7 @@ export default function StageCompletion({
   const skipAnim = hasPlayedRef.current && !showBurst;
 
   const confidencePercent =
-    confidence > 1 ? confidence : Math.round(confidence * 100);
+    confidence == null ? null : confidence > 1 ? confidence : Math.round(confidence * 100);
 
   /* Delay offsets (used only when animating) */
   const headingDelay = RING_DURATION + 0.35;
@@ -409,21 +409,21 @@ export default function StageCompletion({
           <StatItem
             icon={<FileText size={17} />}
             label="Pages"
-            value={pageCount}
+            value={pageCount ?? "—"}
             delay={statBaseDelay}
             skipAnim={skipAnim}
           />
           <StatItem
             icon={<Box size={17} />}
             label="Chunks"
-            value={chunkCount}
+            value={chunkCount ?? "—"}
             delay={statBaseDelay + 0.08}
             skipAnim={skipAnim}
           />
           <StatItem
             icon={<Cpu size={17} />}
             label="Embeddings"
-            value={embeddingCount}
+            value={embeddingCount ?? "—"}
             delay={statBaseDelay + 0.16}
             skipAnim={skipAnim}
           />
@@ -434,13 +434,13 @@ export default function StageCompletion({
             delay={statBaseDelay + 0.24}
             skipAnim={skipAnim}
           />
-          <StatItem
+          {confidencePercent != null && <StatItem
             icon={<ShieldCheck size={17} />}
             label="Confidence"
             value={`${confidencePercent}%`}
             delay={statBaseDelay + 0.32}
             skipAnim={skipAnim}
-          />
+          />}
         </div>
       </motion.div>
 
@@ -491,8 +491,7 @@ export default function StageCompletion({
           View Summary
         </button>
 
-        {/* Ask Questions — filled */}
-        <button
+        {onAskQuestions && <button
           onClick={onAskQuestions}
           style={{
             fontFamily: "Inter, sans-serif",
@@ -519,7 +518,7 @@ export default function StageCompletion({
         >
           Ask Questions
           <ArrowRight size={16} />
-        </button>
+        </button>}
       </motion.div>
     </motion.div>
   );

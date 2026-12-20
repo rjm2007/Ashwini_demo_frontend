@@ -286,10 +286,11 @@ export default function StageEmbedding({ totalChunks = 382, isRunning = true }: 
               }}
             />
             <motion.div
-              initial={{ width: "0%" }}
-              animate={{ width: i <= beat ? "100%" : "0%" }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: i <= beat ? 1 : 0 }}
               transition={{ duration: 0.5, ease }}
               style={{
+              width: "100%", transformOrigin: "left",
                 position: "absolute",
                 bottom: 0,
                 left: 0,
@@ -444,22 +445,14 @@ export default function StageEmbedding({ totalChunks = 382, isRunning = true }: 
                 return (
                   <motion.circle
                     key={p.id}
-                    initial={
-                      prefersReduced
-                        ? { opacity: o, cx: pos.cx, cy: pos.cy, r }
-                        : { opacity: 0, cx: p.sx, cy: p.sy, r: 0 }
-                    }
-                    animate={{
-                      opacity: o,
-                      cx: pos.cx,
-                      cy: pos.cy,
-                      r,
-                    }}
+                    cx={0} cy={0} r={r}
+                    initial={{ opacity: 0, x: p.sx, y: p.sy, scale: 0 }}
+                    animate={{ opacity: o, x: pos.cx, y: pos.cy, scale: 1 }}
                     transition={{
-                      opacity: { duration: 0.3, delay: prefersReduced ? 0 : p.id * 0.01 },
-                      r: { duration: 0.3 },
-                      cx: { type: "spring", stiffness: 60, damping: 18, mass: 0.8 },
-                      cy: { type: "spring", stiffness: 60, damping: 18, mass: 0.8 },
+                      opacity: { duration: 0.3, delay: p.id * 0.01 },
+                      scale: { duration: 0.3 },
+                      x: { type: "spring", stiffness: 60, damping: 18, mass: 0.8 },
+                      y: { type: "spring", stiffness: 60, damping: 18, mass: 0.8 },
                     }}
                     fill={cat.color}
                   />

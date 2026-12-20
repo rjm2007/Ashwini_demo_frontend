@@ -1,0 +1,95 @@
+.dashboard {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 19px;
+  max-width: 1780px; margin: auto; padding: clamp(23px,2vw,38px) var(--gutter) 48px;
+}
+.crossing-hero {
+  position: relative; isolation: isolate; overflow: hidden; min-height: clamp(230px,18vw,326px);
+  border: 1px solid var(--border); border-radius: 19px; padding: clamp(24px,2.2vw,42px);
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+}
+.crossing-hero .crossing::after {
+  background: linear-gradient(90deg,#0a1427f5,#0c1427bc 24%,#10182e33 54%,transparent 82%),linear-gradient(0deg,#07101caa,transparent 22%);
+}
+.crossing-hero .scenic-control { top: 16px; right: 16px; }
+.crossing-hero .scenic-control button { width: 34px; height: 34px; }
+.crossing-hero h1 { font-size: clamp(36px,3.86vw,72px); font-weight: 625; line-height: 1.1; letter-spacing: -.067em; margin: 12px 0 5px; }
+.crossing-hero h1 em { font-weight: 570; }
+.crossing-hero p { color: #f5eee6; }
+.dash-actions { margin-top: 23px; display: flex; gap: 10px; }
+.dash-actions .action + .action { color: #fffaf5; background: #0b111d78; border: 1px solid #ffffff50; }
+.dash-actions .action + .action:hover { background: var(--bg-raised); }
+.dash-stats, .dash-pair { display: grid; gap: 18px; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.dash-pair { grid-template-columns: minmax(0,1.55fr) minmax(320px,1fr); }
+.dash-list { overflow: hidden; }
+.dashboard h2, .dashboard h2 a, .dash-row, .dash-value, .dash-chart, .legend > div { display: flex; align-items: center; gap: 10px; }
+.dashboard h2 { font-size: 17px; font-weight: 620; letter-spacing: -.04em; }
+.dashboard h2 a { color: var(--accent); font-size: 13px; font-weight: 550; margin-left: auto; letter-spacing: -.02em; gap: 5px; }
+.dashboard h2 svg { width: 17px; height: 17px; flex: none; }
+.dashboard small { display: block; color: var(--text-muted); font-size: 12px; }
+.dash-stat { display: grid; gap: 7px; padding: 18px; transition: transform .22s var(--ease-out); }
+.dash-stat h2 { font-size: 13px; font-weight: 520; letter-spacing: -.016em; color: var(--text-secondary); gap: 8px; }
+.dash-stat h2 svg { color: var(--text-muted); }
+.dash-stat h2 > svg:last-child { margin-left: auto; width: 15px; }
+.dash-stat strong { display: block; font-size: 30px; font-weight: 615; letter-spacing: -.055em; line-height: 1.25; margin-top: 3px; }
+.dash-value { justify-content: space-between; }
+.dash-value svg { width: 38%; color: var(--accent); }
+.dash-value small { display: none; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  a.dash-stat:hover { transform: translateY(-3px); border-color: var(--border-strong); }
+}
+.dash-list h2 { padding: 17px 21px; border-bottom: 1px solid var(--border); }
+.dash-row { gap: 14px; padding: 14px 20px; min-height: 68px; font-size: 13.5px; }
+.dash-row + .dash-row { border-top: 1px solid var(--border); }
+a.dash-row:hover { background: var(--bg-selected); }
+.dash-row > svg { width: 37px; height: 37px; padding: 9px; border-radius: 10px; color: var(--accent-hover); background: color-mix(in srgb, currentColor 10%, transparent); flex: none; }
+.dash-row > div { min-width: 0; flex: 1; }
+.dash-row b, .dash-row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
+.dash-row small { margin-top: 3px; font-weight: 450; }
+.dash-row .status-chip { max-width: 42%; }
+.dash-chart { justify-content: space-evenly; min-height: 250px; padding: 20px; gap: 20px; }
+.status-chart { width: 43%; max-width: 175px; aspect-ratio: 1; padding: 5%; border-radius: 50%; }
+.status-chart > div { height: 100%; width: 100%; border-radius: 50%; background: var(--bg-surface); display: grid; place-content: center; text-align: center; }
+.status-chart b { font-size: 28px; font-weight: 620; line-height: 1.2; }
+.legend { flex: 1; max-width: 282px; }
+.legend > div { gap: 5px; justify-content: space-between; font-size: 13px; margin: 10px 0; }
+.legend .status-chip { padding: 0; border: none; background: none; text-transform: none; }
+.dash-empty { color: var(--text-muted); padding: 28px 18px; display: grid; justify-items: center; gap: 14px; }
+.dash-empty a { color: var(--accent); }
+.dash-stat .dash-empty { font-size: 12px; padding: 0; justify-items: start; }
+.dash-cost summary { cursor: pointer; padding: 16px 20px; font-weight: 590; }
+.dash-cost > svg { width: min(500px,90%); color: var(--accent); margin: auto; }
+.dash-cost .dash-row { min-height: 44px; justify-content: space-between; }
+.dash-cost small { text-align: center; }
+@media (max-width: 1230px) {
+  .dash-stat { padding: 14px; }
+  .dash-stat h2 > svg:last-child { display: none; }
+  .dash-stats, .dash-pair { gap: 14px; }
+  .dash-chart { padding: 16px; gap: 14px; }
+}
+@media (max-width: 900px) {
+  .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .dashboard { gap: 14px; padding-top: 18px; }
+  .crossing-hero { height: 292px; justify-content: flex-start; padding: 22px 18px; }
+  .crossing-hero .crossing::after { background: linear-gradient(#0b1428da, transparent 61%, #0b122263 82%, #080f1c); }
+  .crossing-hero .kicker { font-size: 10px; }
+  .crossing-hero h1 { font-size: clamp(30px,9vw,44px); }
+  .crossing-hero p { font-size: 13px; }
+  .dash-actions { margin-top: auto; gap: 7px; }
+  .dash-actions .action { font-size: 12px; padding: 8px 10px; }
+  .dash-stat { padding: 13px 11px; gap: 4px; }
+  .dash-stats { gap: 10px; }
+  .dash-stat strong { font-size: 24px; }
+  .dash-stat small { font-size: 11px; }
+  .dash-stat h2 { font-size: 12px; }
+  .dash-stat h2 svg { width: 14px; }
+  .dash-row { gap: 10px; padding: 14px; }
+  .dash-row b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .dash-row .status-chip { font-size: 11px; }
+  .dash-row > svg { display: none; }
+  .dash-list h2 { font-size: 16px; padding: 14px; }
+  .dash-chart { min-height: 194px; }
+  .status-chart small { font-size: 10px; }
+}

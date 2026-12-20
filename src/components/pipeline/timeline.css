@@ -1,0 +1,18 @@
+.process { container-type: inline-size; }
+.process ol { display: grid; grid-template-columns: repeat(5, 1fr); padding: 18px 0; }
+.process li { position: relative; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.process [data-state=Done] { color: var(--state-done); }
+.process [data-state=Failed], .process [data-state=Rejected] { color: var(--state-failed); }
+.process [data-state=Pending], .process [data-state=Running] { color: var(--info); }
+.process li:not(:last-child)::after { content: ""; position: absolute; left: calc(50% + 23px); width: calc(100% - 46px); height: 1px; background: var(--border-strong); top: 17px; }
+.process li[data-state=Done]::after { background: currentColor; }
+.process li span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 600; border: 1px solid; background: color-mix(in srgb, currentColor 10%, transparent); animation: scaleIn var(--enter) var(--ease-out); }
+.process b { font-size: 13px; font-weight: 560; margin-top: 4px; color: var(--text-primary); }
+.process small { font-size: 12px; }
+@container (max-width: 525px) {
+  .process ol { display: flex; flex-direction: column; gap: 14px; }
+  .process li { flex-direction: row; gap: 12px; }
+  .process li::after { display: none; }
+  .process b { margin: 0; }
+  .process small { margin-left: auto; }
+}

@@ -4,7 +4,20 @@ import { useCallback, useEffect, useState } from "react";
 import api from "../lib/api";
 import type { DocumentDetail } from "../lib/types";
 
-const TERMINAL_STATUSES = ["processing_complete", "failed", "awaiting_certification"];
+const TERMINAL_STATUSES = ["processing_complete", "failed"];
+
+/**
+ * True when nothing will change without a human acting. `awaiting_certification`
+ * is terminal unless the document has just been certified (Act 2 is about to
+ * start), in which case we keep polling to pick up the transition.
+ */
+function isResting(doc: DocumentDetail): boolean {
+  if (TERMINAL_STATUSES.includes(doc.processingStatus)) return true;
+  if (doc.processingStatus === "awaiting_certification") {
+    return doc.currentRepository !== "certified";
+  }
+  return false;
+}
 
 export function useDocument(docId: string) {
   const [doc, setDoc] = useState<DocumentDetail | null>(null);
@@ -18,6 +31,7 @@ export function useDocument(docId: string) {
       setDoc(res.data);
       setError(null);
     } catch (err: unknown) {
+      if ((err as { response?: { status?: number } })?.response?.status === 404) setDoc(null);
       const msg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
         "Failed to load document";
@@ -34,11 +48,12 @@ export function useDocument(docId: string) {
 
   useEffect(() => {
     if (!docId || !doc) return;
-    if (TERMINAL_STATUSES.includes(doc.processingStatus)) return;
+    if (isResting(doc)) return;
 
     const interval = setInterval(fetchDoc, 3000);
     return () => clearInterval(interval);
-  }, [docId, doc?.processingStatus, fetchDoc]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docId, doc?.processingStatus, doc?.currentRepository, fetchDoc]);
 
-  return { doc, loading, error, refresh: fetchDoc };
+  return { doc: doc?.id === docId ? doc : null, loading, error, refresh: fetchDoc };
 }

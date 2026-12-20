@@ -56,7 +56,7 @@ function SourceCard({ item, index }: { item: any; index: number }) {
             fontWeight: 700,
             padding: "2px 7px",
             borderRadius: 99,
-            fontFamily: "DM Mono, monospace",
+            fontFamily: "IBM Plex Mono, monospace",
             flexShrink: 0
           }}
         >

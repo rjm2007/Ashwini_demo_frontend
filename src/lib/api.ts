@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { PipelineEvent, QueryContext, SummaryPayload, Defect, EligibleVehicleGroup, DefectMessage, CallLog, ApiKeyStatus } from "./types";
+import type { PipelineEvent, QueryContext, SummaryPayload, Defect, EligibleVehicleGroup, VehicleAvailability, DefectMessage, CallLog, ApiKeyStatus } from "./types";
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
@@ -51,15 +51,24 @@ export const getChatSession = (sessionId: string) =>
 export const sendChatMessage = (
   sessionId: string,
   content: string,
-  documentId?: string,
+  documentId: string,
   context?: QueryContext | Record<string, unknown>
-) => api.post(`/query/sessions/${sessionId}/messages`, { content, documentId, context });
+) => {
+  if (!documentId?.trim()) return Promise.reject(new Error("Choose a warranty first"));
+  return api.post(`/query/sessions/${sessionId}/messages`, { content, documentId, context });
+};
 
 export const getDocumentCost = (docId: string) => api.get(`/cost/document/${docId}`);
 export const getDailyCost = () => api.get("/cost/daily");
 
 export const getEligibleDefectDocuments = () =>
   api.get<EligibleVehicleGroup[]>("/defects/eligible-documents");
+
+/** "Can't find your vehicle?" — is this make/model/year certified, waiting, or missing? */
+export const checkVehicleAvailability = (make: string, model: string, year: string) =>
+  api.get<VehicleAvailability>("/defects/availability", { params: { make, model, year } });
+
+export const getAnalyticsOverview = () => api.get("/analytics/overview");
 
 export const listDefects = () => api.get("/defects");
 export const getDefects = listDefects;
@@ -90,3 +99,10 @@ export const listCallLogs = () => api.get<CallLog[]>("/calls");
 export const getCallLog = (id: string) => api.get<CallLog>(`/calls/${id}`);
 
 export default api;
+
+/** "Delete" for admins and reviewers: hides the document everywhere, keeps history. */
+export const archiveDocument = (docId: string, reason?: string) =>
+  api.post(`/review/${docId}/archive`, { reason });
+
+/** Admin only: bring an archived document back. */
+export const restoreDocument = (docId: string) => api.post(`/review/${docId}/restore`);

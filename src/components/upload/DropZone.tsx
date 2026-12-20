@@ -1,11 +1,20 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { UploadCloud, FileText, CheckCircle, X } from "lucide-react";
+import { UploadCloud, FileText, CheckCircle, X, Copy, Clock } from "lucide-react";
 import api from "../../lib/api";
 import MonoChip from "../ui/MonoChip";
+
+function isStaffUser(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const role = JSON.parse(localStorage.getItem("user") || "{}").role;
+    return role === "admin" || role === "reviewer";
+  } catch {
+    return false;
+  }
+}
 
 function formatBytes(bytes: number): string {
   if (!bytes) return "0 B";
@@ -14,25 +23,38 @@ function formatBytes(bytes: number): string {
   return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
 }
 
-type ZoneState = "idle" | "selected" | "uploading" | "success" | "error";
+type ZoneState = "idle" | "selected" | "uploading" | "success" | "error" | "duplicate";
 
-export default function DropZone() {
-  const router = useRouter();
+/** Shape of the backend's HTTP 409 body for a duplicate warranty. */
+type DuplicateInfo = {
+  message: string;
+  duplicateOf?: {
+    documentId: string;
+    filename?: string;
+    make?: string | null;
+    model?: string | null;
+    year?: number | string | null;
+    status?: string | null;
+  };
+};
+
+export default function DropZone({ onDocument }: { onDocument: (id?: string) => void }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [zoneState, setZoneState] = useState<ZoneState>("idle");
   const [documentId, setDocumentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [dragHover, setDragHover] = useState(false);
-  const [redirectTimer, setRedirectTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
+  const [duplicate, setDuplicate] = useState<DuplicateInfo | null>(null);
 
   const reset = () => {
     setFile(null);
     setDocumentId(null);
+    onDocument();
     setError("");
+    setDuplicate(null);
     setZoneState("idle");
     if (inputRef.current) inputRef.current.value = "";
-    if (redirectTimer) clearTimeout(redirectTimer);
   };
 
   const pickFile = (next?: File | null) => {
@@ -40,6 +62,8 @@ export default function DropZone() {
     setFile(next);
     setError("");
     setDocumentId(null);
+    onDocument();
+    setDuplicate(null);
     setZoneState("selected");
   };
 
@@ -47,29 +71,36 @@ export default function DropZone() {
     if (!file) return;
     setZoneState("uploading");
     setError("");
+    setDuplicate(null);
     const form = new FormData();
     form.append("file", file);
     try {
       const response = await api.post("/documents/upload", form);
       setDocumentId(response.data.documentId);
+      onDocument(response.data.documentId);
       setZoneState("success");
       setFile(null);
-      const t = setTimeout(() => router.push(`/documents/${response.data.documentId}`), 1500);
-      setRedirectTimer(t);
+      // No auto-redirect: the uploader should read the "waiting for review"
+      // note. "View pipeline" below takes them on when they are ready.
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message ||
-        "Upload failed";
+      const res = (err as { response?: { status?: number; data?: any } })?.response;
+      if (res?.status === 409) {
+        const data = (res.data || {}) as Partial<DuplicateInfo>;
+        const m = Array.isArray(data.message) ? data.message.join(", ") : data.message;
+        setDuplicate({
+          message: m || "This warranty is already in the system.",
+          duplicateOf: data.duplicateOf?.documentId ? data.duplicateOf : undefined,
+        });
+        setZoneState("duplicate");
+        return;
+      }
+      const msg = (res?.data as { message?: string | string[] } | undefined)?.message || "Upload failed";
       setError(Array.isArray(msg) ? msg.join(", ") : String(msg));
       setZoneState("error");
     }
   };
 
-  useEffect(() => () => {
-    if (redirectTimer) clearTimeout(redirectTimer);
-  }, [redirectTimer]);
-
-  const zoneHeight = zoneState === "selected" ? 80 : 240;
+  const zoneHeight = zoneState === "selected" || zoneState === "uploading" ? 96 : 254;
   const isDisabled = zoneState === "uploading";
 
   return (
@@ -87,9 +118,9 @@ export default function DropZone() {
         }}
         style={{
           height: zoneHeight,
-          borderRadius: 12,
-          border: `2px dashed ${zoneState === "error" ? "var(--state-failed)" : dragHover ? "var(--accent)" : "var(--border)"}`,
-          background: dragHover ? "var(--accent-dim)" : "transparent",
+          borderRadius: "var(--r-lg)",
+          border: `2px dashed ${zoneState === "error" || zoneState === "duplicate" ? "var(--state-failed)" : dragHover ? "var(--accent)" : "var(--border-accent)"}`,
+          background: dragHover ? "var(--accent-soft)" : "radial-gradient(ellipse at 50% 0%, var(--accent-soft), transparent 76%), var(--bg-surface)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -101,18 +132,19 @@ export default function DropZone() {
         }}
         onClick={() => !isDisabled && zoneState !== "selected" && inputRef.current?.click()}
       >
+        {isDisabled && <UploadCloud className="animate-breathe" />}
         <input
           ref={inputRef}
           type="file"
           accept="application/pdf"
           style={{ display: "none" }}
-          onChange={(e) => pickFile(e.target.files?.[0])}
+          onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }}
         />
 
-        {zoneState === "idle" || zoneState === "error" ? (
+        {zoneState === "idle" || zoneState === "error" || zoneState === "duplicate" ? (
           <>
-            <UploadCloud size={36} style={{ color: "var(--text-muted)", marginBottom: 8 }} />
-            <p style={{ fontSize: 14, color: "var(--text-secondary)", margin: 0 }}>Drag & drop a PDF here</p>
+            <UploadCloud size={42} strokeWidth={1.6} className="mb-4 text-[var(--accent)]" />
+            <p style={{ fontSize: 14, color: "var(--text-secondary)", margin: 0 }}>Drop a warranty PDF here</p>
             <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0" }}>or</p>
             <button
               type="button"
@@ -144,7 +176,7 @@ export default function DropZone() {
               </p>
               <p style={{ fontSize: 11, color: "var(--text-muted)", margin: 0 }}>{formatBytes(file.size)}</p>
             </div>
-            <button type="button" onClick={(e) => { e.stopPropagation(); reset(); }} style={{ background: "none", border: "none", cursor: "pointer" }}>
+            <button type="button" aria-label="Remove file" onClick={(e) => { e.stopPropagation(); reset(); }} style={{ background: "none", border: "none", cursor: "pointer" }}>
               <X size={16} color="var(--text-muted)" />
             </button>
           </div>
@@ -152,8 +184,8 @@ export default function DropZone() {
 
         {zoneState === "success" ? (
           <div className="animate-scale-in" style={{ textAlign: "center" }}>
-            <CheckCircle size={28} style={{ color: "var(--state-done)", marginBottom: 8 }} />
-            <p style={{ fontSize: 13, color: "var(--state-done)", margin: 0 }}>Upload complete</p>
+            <CheckCircle size={32} className="mx-auto mb-2 text-[var(--state-done)]" />
+            <p style={{ fontSize: 13, color: "var(--state-done)", margin: 0 }}>PDF received</p>
             {documentId ? (
               <div style={{ marginTop: 8 }}>
                 <MonoChip value={documentId} size="sm" />
@@ -201,11 +233,35 @@ export default function DropZone() {
                 inset: 0,
                 width: "40%",
                 background: "var(--accent)",
-                animation: "shimmer 1.2s ease-in-out infinite"
+                animation: "breathe 1.2s ease-in-out infinite"
               }}
             />
           </div>
           <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 8 }}>Uploading…</p>
+        </div>
+      ) : null}
+
+      {zoneState === "success" ? (
+        <div
+          style={{
+            marginTop: 12,
+            display: "flex",
+            gap: 10,
+            alignItems: "flex-start",
+            padding: "10px 12px",
+            borderRadius: 8,
+            border: "1px solid var(--border)",
+            background: "var(--bg-raised)",
+            fontSize: 13,
+            color: "var(--text-secondary)",
+            lineHeight: 1.5,
+          }}
+        >
+          <Clock size={16} style={{ color: "var(--info)", flexShrink: 0, marginTop: 2 }} />
+          <span role="status">
+            Your warranty was submitted and is waiting for review. It will appear for defects once a
+            reviewer approves it and processing finishes.
+          </span>
         </div>
       ) : null}
 
@@ -223,11 +279,11 @@ export default function DropZone() {
               fontSize: 13
             }}
           >
-            View pipeline →
+            View document →
           </Link>
           <button
             type="button"
-            onClick={() => redirectTimer && clearTimeout(redirectTimer)}
+            onClick={reset}
             style={{
               padding: "8px 12px",
               border: "1px solid var(--border)",
@@ -238,13 +294,92 @@ export default function DropZone() {
               cursor: "pointer"
             }}
           >
-            Stay
+            Upload another
           </button>
         </div>
       ) : null}
 
+      {zoneState === "duplicate" && duplicate ? (
+        <div role="alert"
+          style={{
+            marginTop: 12,
+            padding: "12px 14px",
+            borderRadius: 8,
+            border: "1px solid var(--warning)",
+            background: "var(--bg-raised)",
+          }}
+        >
+          <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+            <Copy size={16} style={{ color: "var(--info)", flexShrink: 0, marginTop: 2 }} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>
+                Already in the system
+              </p>
+              <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: "4px 0 0", lineHeight: 1.5 }}>
+                {duplicate.message}
+              </p>
+              {duplicate.duplicateOf ? (
+                <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>
+                  {[duplicate.duplicateOf.make, duplicate.duplicateOf.model, duplicate.duplicateOf.year]
+                    .filter(Boolean)
+                    .join(" ") || (isStaffUser() ? duplicate.duplicateOf.filename : "Matching warranty")}
+                  {duplicate.duplicateOf.status ? ` · ${String(duplicate.duplicateOf.status).replace(/_/g, " ")}` : ""}
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            {!isStaffUser() ? (
+              // Drivers never open other people's documents: the shared warranty is used
+              // through the defect panel instead.
+              <Link
+                href="/defects"
+                style={{
+                  fontSize: 13,
+                  padding: "6px 12px",
+                  border: "1px solid var(--accent)",
+                  borderRadius: 6,
+                  color: "var(--accent)",
+                }}
+              >
+                Create a defect instead →
+              </Link>
+            ) : null}
+            {duplicate.duplicateOf && isStaffUser() ? (
+              <Link
+                href={`/documents/${duplicate.duplicateOf.documentId}`}
+                style={{
+                  fontSize: 13,
+                  padding: "6px 12px",
+                  border: "1px solid var(--accent)",
+                  borderRadius: 6,
+                  color: "var(--accent)",
+                }}
+              >
+                Open existing warranty →
+              </Link>
+            ) : null}
+            <button
+              type="button"
+              onClick={reset}
+              style={{
+                fontSize: 13,
+                padding: "6px 12px",
+                border: "1px solid var(--border)",
+                borderRadius: 6,
+                background: "transparent",
+                color: "var(--text-secondary)",
+                cursor: "pointer"
+              }}
+            >
+              Upload a different file
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {zoneState === "error" ? (
-        <div style={{ marginTop: 12 }}>
+        <div role="alert" style={{ marginTop: 12 }}>
           <p style={{ fontSize: 13, color: "var(--state-failed)", margin: "0 0 8px" }}>
             Upload failed — {error}
           </p>

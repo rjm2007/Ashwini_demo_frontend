@@ -29,12 +29,12 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
   const inputStyle = {
     width: "100%",
     padding: "8px 12px",
-    border: "1px solid var(--border)",
+    border: "1px solid var(--border-field)",
     borderRadius: 8,
     fontSize: 14,
     color: "var(--text-primary)",
     outline: "none",
-    fontFamily: "DM Sans, sans-serif",
+    fontFamily: "inherit", background: "var(--bg-sunk)",
     boxSizing: "border-box" as const
   };
 
@@ -63,8 +63,8 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
-    } catch {
-      setError("Failed to save. Please try again.");
+    } catch (err: any) {
+      setError(String(err.response?.data?.message || "Failed to save. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -82,7 +82,7 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {fields.map((f) => (
         <div key={f.label}>
-          <label style={labelStyle}>{f.label}</label>
+          <label htmlFor={f.label.replace(/ /g,"-")} style={labelStyle}>{f.label}</label>
           {readOnly ? (
             <p style={{ fontSize: 14, color: "var(--text-primary)", fontWeight: 500, padding: "4px 0" }}>
               {f.value || "—"}
@@ -90,7 +90,7 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
           ) : (
             <input
               style={inputStyle}
-              value={f.value}
+              id={f.label.replace(/ /g,"-")} value={f.value}
               onChange={(e) => f.setter(e.target.value)}
               placeholder={f.placeholder}
               onFocus={(e) => {
@@ -98,7 +98,7 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
                 e.target.style.boxShadow = "0 0 0 3px var(--accent-soft)";
               }}
               onBlur={(e) => {
-                e.target.style.borderColor = "var(--border)";
+                e.target.style.borderColor = "var(--border-field)";
                 e.target.style.boxShadow = "none";
               }}
             />
@@ -108,7 +108,7 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
 
       {!readOnly && (
         <div style={{ marginTop: 4 }}>
-          {error && <p style={{ fontSize: 13, color: "var(--state-failed)", marginBottom: 8 }}>{error}</p>}
+          {error && <p role="alert" style={{ fontSize: 13, color: "var(--state-failed)", marginBottom: 8 }}>{error}</p>}
           {saved && <p style={{ fontSize: 13, color: "var(--state-done)", marginBottom: 8 }}>✓ Changes saved</p>}
           <button
             onClick={save}
@@ -117,7 +117,7 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
               width: "100%",
               padding: "10px",
               backgroundColor: saving ? "var(--bg-raised)" : "var(--accent)",
-              color: saving ? "var(--text-muted)" : "white",
+              color: saving ? "var(--text-muted)" : "var(--accent-fg)",
               border: "none",
               borderRadius: 8,
               fontSize: 14,

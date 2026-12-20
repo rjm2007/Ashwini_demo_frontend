@@ -1,43 +1,16 @@
 import React from "react";
 import AnswerMarkdown from "./AnswerMarkdown";
+import { decision } from "../defect/Decision";
+import ClauseQuote from "../evidence/ClauseQuote";
 import type { MultiDecisionResponse, ClauseResult } from "../../lib/types";
 
 const TEXT_PRIMARY = "var(--text-secondary)";
 const TEXT_SECONDARY = "var(--text-muted)";
 
-const DECISION_LABEL: Record<string, string> = {
-  COVERED: "Covered",
-  POSSIBLY_COVERED: "Possibly Covered",
-  NOT_COVERED: "Not Covered",
-  INFORMATION_ONLY: "More Info Needed",
-};
-
 function confidenceWord(score: number): string {
   if (score >= 0.85) return "strong match";
   if (score >= 0.65) return "likely match";
   return "possible match";
-}
-
-export function decisionBadge(d?: string): { label: string; color: string } {
-  switch ((d || "").toUpperCase()) {
-    case "COVERED":
-      return { label: "Covered", color: "var(--state-done)" };
-    case "POSSIBLY_COVERED":
-      return { label: "Possibly Covered", color: "var(--warning)" };
-    case "NOT_COVERED":
-      return { label: "Not Covered", color: "var(--state-failed)" };
-    case "INFORMATION_ONLY":
-      return { label: "More Info Needed", color: "var(--text-muted)" };
-    default:
-      return { label: "Result", color: "var(--text-muted)" };
-  }
-}
-
-function decisionColor(d: string): string {
-  if (d === "COVERED") return "var(--state-done)";
-  if (d === "NOT_COVERED") return "var(--state-failed)";
-  if (d === "POSSIBLY_COVERED") return "var(--warning)";
-  return "var(--text-muted)";
 }
 
 function Eligibility({ e }: { e?: ClauseResult["asset_eligibility"] }) {
@@ -46,7 +19,7 @@ function Eligibility({ e }: { e?: ClauseResult["asset_eligibility"] }) {
   const mil =
     e.warranty_mileage_limit != null ? `${e.warranty_mileage_limit.toLocaleString()} miles` : "No mileage limit";
   return (
-    <div style={{ fontFamily: "monospace", fontSize: "0.8rem", color: TEXT_SECONDARY, marginTop: "0.4rem" }}>
+    <div style={{ fontFamily: "IBM Plex Mono, monospace", fontSize: "0.8rem", color: TEXT_SECONDARY, marginTop: "0.4rem" }}>
       <div>Duration: {dur}</div>
       <div>Mileage limit: {mil}</div>
       {e.warranty_expiration_date && <div>Expires: {e.warranty_expiration_date}</div>}
@@ -87,27 +60,14 @@ export default function ClauseResultsCard({ data }: { data: MultiDecisionRespons
       {results
         .filter((c) => c.warranty_heading || c.why_matched || c.explanation)
         .map((c) => (
-          <div
+          // Collapsed to heading + verdict + the clause's own words; details expand,
+          // and "View in PDF" opens the warranty with the words highlighted.
+          <ClauseQuote
             key={c.coverage_id + String(c.rank)}
-            style={{
-              background: "var(--bg-surface)",
-              borderRadius: 8,
-              padding: "0.85rem",
-              borderLeft: `3px solid ${decisionColor(c.decision)}`,
-              color: TEXT_PRIMARY,
-            }}
+            clause={{ ...c, document_id: c.document_id || (data as { document_id?: string }).document_id }}
+            color={decision(c.decision).color}
+            verdict={`${decision(c.decision).label} · ${confidenceWord(c.context_confidence_score || 0)}`}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div>
-                <span style={{ fontWeight: 700, color: TEXT_PRIMARY }}>{c.warranty_heading}</span>{" "}
-                <span style={{ fontFamily: "monospace", fontSize: "0.75rem", color: TEXT_SECONDARY }}>
-                  {c.coverage_id}
-                </span>
-              </div>
-              <span style={{ color: decisionColor(c.decision), fontWeight: 700, fontSize: "0.85rem" }}>
-                {DECISION_LABEL[c.decision] || c.decision} · {confidenceWord(c.context_confidence_score || 0)}
-              </span>
-            </div>
             {c.why_matched && (
               <div style={{ fontSize: "0.88rem", marginTop: "0.4rem", color: TEXT_PRIMARY }}>{c.why_matched}</div>
             )}
@@ -120,26 +80,7 @@ export default function ClauseResultsCard({ data }: { data: MultiDecisionRespons
                 {c.matched_context_summary}
               </div>
             )}
-            {c.page_number != null && (
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  fontSize: "0.72rem",
-                  marginTop: "0.5rem",
-                  padding: "2px 8px",
-                  borderRadius: 999,
-                  background: "rgba(255,255,255,0.08)",
-                  color: "var(--accent)",
-                  fontFamily: "monospace",
-                  fontWeight: 600,
-                }}
-              >
-                📄 Page {c.page_number}
-              </div>
-            )}
-          </div>
+          </ClauseQuote>
         ))}
 
       {ex && ex.exclusion_result && (

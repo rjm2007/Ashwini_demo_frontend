@@ -305,8 +305,8 @@ function EdgePath({
       fill="none"
       stroke={isActive ? "var(--accent)" : "var(--border-strong, var(--border))"}
       strokeWidth={isActive ? 1.5 : 1}
-      initial={{ pathLength: 0, opacity: 0 }}
-      animate={{ pathLength: 1, opacity: 1 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.5, ease }}
     />
   );

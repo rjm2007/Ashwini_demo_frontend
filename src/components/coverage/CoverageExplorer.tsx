@@ -30,11 +30,12 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: "var(--text-primary)" }}>
+      <div className="card coverage-title">
+        <div className="kicker">Warranty program</div>
+        <h2>
           {program.program_name || summary.filename || "Warranty Program"}
         </h2>
-        <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-secondary)", display: "flex", alignItems: "center", gap: 8 }}>
+        <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-secondary)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           {[
             summary.applicability?.make,
             (summary.applicability?.models || []).join(", "),
@@ -47,7 +48,7 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
         </p>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
+      <div className="coverage-stats">
         {[
           { label: "Coverages", value: stats.coverage_count ?? rows.length },
           { label: "Time limits", value: stats.with_time_limit ?? 0 },
@@ -63,13 +64,14 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
         ))}
       </div>
 
-      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <input
+          aria-label="Filter coverages"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Filter by code, name, or type…"
           style={{
-            flex: 1,
+            flex: "1 1 220px", minWidth: 0,
             padding: "8px 12px",
             borderRadius: "var(--r-sm)",
             border: "1px solid var(--border)",
@@ -98,10 +100,11 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fill, minmax(min(100%,280px), 1fr))",
           gap: 12,
         }}
       >
+        {filtered.length === 0 && <p className="p-4" role="status">{rows.length ? "No matching coverages" : "No coverage components recorded"}</p>}
         {filtered.map((row) => (
           <CoverageCard key={row.coverage_id} row={row} />
         ))}

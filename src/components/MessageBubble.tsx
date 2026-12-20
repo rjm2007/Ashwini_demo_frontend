@@ -28,7 +28,7 @@ export default function MessageBubble({
           <div
             style={{
               backgroundColor: "var(--accent)",
-              color: "white",
+              color: "var(--accent-fg)",
               borderRadius: "18px 18px 4px 18px",
               padding: "10px 14px",
               fontSize: 14,
@@ -65,7 +65,7 @@ export default function MessageBubble({
         <div style={{ maxWidth: "75%" }}>
           <div
             style={{
-              backgroundColor: "white",
+              backgroundColor: "var(--bg-surface)",
               border: "1px solid var(--border)",
               borderRadius: "18px 18px 18px 4px",
               padding: "10px 14px",

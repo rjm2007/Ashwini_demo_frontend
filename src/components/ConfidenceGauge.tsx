@@ -29,7 +29,7 @@ export default function ConfidenceGauge({ value, showLabel = true }: ConfidenceG
           }}
         />
       </div>
-      <span style={{ fontFamily: "DM Mono, monospace", fontSize: 11, color: "var(--text-secondary)", minWidth: 30 }}>
+      <span style={{ fontFamily: "IBM Plex Mono, monospace", fontSize: 11, color: "var(--text-secondary)", minWidth: 30 }}>
         {Math.round(percent * 100)}%
       </span>
       {showLabel && (

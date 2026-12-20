@@ -39,7 +39,7 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
               margin: "0 auto 16px"
             }}
           >
-            <ShieldCheck size={28} color="white" />
+            <ShieldCheck size={28} color="var(--accent-fg)" />
           </div>
           <p style={{ fontSize: 14, color: "var(--text-muted)" }}>Checking credentials...</p>
         </div>

@@ -1,18 +1,27 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useSyncExternalStore } from "react";
 import type { PipelineEvent } from "../../lib/types";
 import type { DocumentMasterSchema } from "../../lib/types";
 import { buildStages, getActiveStage } from "./stageModel";
 import type { StageId } from "./stageModel";
 import PipelineRail from "./PipelineRail";
-import StageCanvas from "./StageCanvas";
+import dynamic from "next/dynamic";
+const preference = "(prefers-reduced-motion: reduce)";
+function watchMotion(notify: () => void) {
+  const media = window.matchMedia(preference);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+
+const StageCanvas = dynamic(() => import("./StageCanvas"), {
+  loading: () => <p className="p-5 animate-breathe">Loading stage…</p>,
+});
 
 interface PipelineTabProps {
   events: PipelineEvent[];
   processingStatus: string;
-  isAdmin: boolean;
-  onCertify?: () => void;
+  repository: string;
   masterSchema?: DocumentMasterSchema | null;
   filename?: string;
   docId?: string;
@@ -23,14 +32,14 @@ interface PipelineTabProps {
 export default function PipelineTab({
   events,
   processingStatus,
-  isAdmin,
-  onCertify,
+  repository,
   masterSchema,
   filename,
   docId,
   onViewSummary,
   onAskQuestions,
 }: PipelineTabProps) {
+  const reduced = useSyncExternalStore(watchMotion, () => window.matchMedia(preference).matches, () => true);
   const stages = useMemo(
     () => buildStages(events, processingStatus),
     [events, processingStatus]
@@ -49,7 +58,7 @@ export default function PipelineTab({
   };
 
   return (
-    <div
+    <div className="flex-col md:flex-row"
       style={{
         display: "flex",
         height: "100%",
@@ -62,12 +71,18 @@ export default function PipelineTab({
         activeStageId={displayStage?.id ?? null}
         onStageClick={handleStageClick}
         processingStatus={processingStatus}
-        isAdmin={isAdmin}
-        onCertify={onCertify}
+        repository={repository}
       />
 
       {/* Right: Stage Canvas (animated visuals) */}
-      <StageCanvas
+      {reduced ? (
+        <section className="flex-1 p-6 overflow-auto">
+          <h3 className="font-semibold mb-3">{displayStage?.label}</h3>
+          <p>{displayStage?.status}</p>
+          {displayStage?.subSteps.map(step => <p className="mt-2" key={step.id}>{step.step_label} · {step.status}</p>)}
+          {processingStatus === "processing_complete" && <button className="action mt-4" onClick={onViewSummary}>View coverage</button>}
+        </section>
+      ) : <StageCanvas
         activeStage={displayStage}
         stages={stages}
         masterSchema={masterSchema}
@@ -75,7 +90,7 @@ export default function PipelineTab({
         docId={docId}
         onViewSummary={onViewSummary}
         onAskQuestions={onAskQuestions}
-      />
+      />}
     </div>
   );
 }

@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FileText, ChevronRight, Upload, Search, Filter, AlertCircle } from "lucide-react";
+
+import { FileText, Upload, Search } from "lucide-react";
 import api from "../../../lib/api";
-import StatusPill from "../../../components/ui/StatusPill";
+import DocumentStatusBadge, { documentStatus } from "@/components/DocumentStatusBadge";
+import EmptyState from "@/components/EmptyState";
 import TypePill from "../../../components/ui/TypePill";
-import MonoChip from "../../../components/ui/MonoChip";
+
 import { useAuth } from "../../../hooks/useAuth";
-import BandHeader, { SkyButton } from "../../../components/layout/BandHeader";
+import BandHeader from "../../../components/layout/BandHeader";
 import type { DocumentItem } from "../../../lib/types";
+import DeleteDocumentButton from "../../../components/documents/DeleteDocumentButton";
+
+/** Statuses at which nothing changes without a human acting. */
+const RESTING_STATUSES = ["processing_complete", "failed", "awaiting_certification"];
 
 function relativeDate(value?: string): string {
   if (!value) return "—";
@@ -27,332 +32,107 @@ function relativeDate(value?: string): string {
 }
 
 export default function DocumentsPage() {
-  const router = useRouter();
+  const [filter, setFilter] = useState("All");
+  const [total, setTotal] = useState(0);
   const { user } = useAuth();
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
-  const showUpload = user?.role === "admin" || user?.role === "reviewer";
+  // Every logged-in role can upload; uploads land in the review queue.
+  const showUpload = !!user;
+  const role: string | undefined = user?.role;
+  const canManage = role === "admin" || role === "reviewer";
+  const showArchived = filter === "Archived";
 
-  const fetchDocs = () => {
+  const latest = useRef(0);
+  const fetchDocs = useCallback(() => {
+    const request = ++latest.current;
     api
-      .get("/documents")
+      .get("/documents", { params: showArchived ? { repository: "archived", limit: 100 } : { limit: 100 } })
       .then((r) => {
+        if (request !== latest.current) return;
         setDocuments(r.data.data || []);
+        setTotal(r.data.total ?? r.data.data?.length ?? 0);
         setLoadError("");
       })
       // Clearing the list on failure made a broken API look like an empty
       // workspace. Keep whatever was last shown and surface the error instead —
       // this also polls every 10s, so one blip must not wipe the table.
-      .catch(() => setLoadError("Couldn't refresh documents — the server is unreachable."))
-      .finally(() => setLoading(false));
-  };
+      .catch(e => {
+        if (request === latest.current) setLoadError(String(e.response?.data?.message || "Could not refresh documents."));
+      })
+      .finally(() => { if (request === latest.current) setLoading(false); });
+  }, [showArchived]);
 
   useEffect(() => {
+    setLoading(true);
+    setDocuments([]);
+    setLoadError("");
     fetchDocs();
+    return () => { latest.current++; };
+  }, [fetchDocs]);
+
+  // Keep the 10s refresh only while at least one listed document is still
+  // moving through the pipeline. A certified doc parked at
+  // awaiting_certification is about to start Act 2, so it counts as moving.
+  const anyInFlight = documents.some((d) => {
+    const st = (d.processingStatus || "").toLowerCase();
+    if (st === "awaiting_certification") return d.currentRepository === "certified";
+    return !RESTING_STATUSES.includes(st);
+  });
+  useEffect(() => {
+    if (!anyInFlight) return;
     const interval = setInterval(fetchDocs, 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [anyInFlight, fetchDocs]);
 
-  const filtered = documents.filter((d) =>
-    d.originalFilename.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = documents.filter(doc => {
+    const status = documentStatus(doc);
+    if (filter === "Processed" && status !== "processing_complete") return false;
+    if (filter === "Pending review" && status !== "pending_review" && status !== "reviewer_approved") return false;
+    if (filter === "Failed" && status !== "failed") return false;
+    if (filter === "Archived" && status !== "archived") return false;
+    return doc.originalFilename.toLowerCase().includes(search.trim().toLowerCase());
+  });
 
-  const coverageTotal = documents.reduce((n, d) => n + (d.coverageCount || 0), 0);
-  const needsReview = documents.filter(
-    (d) => !["certified", "reviewer_approved"].includes((d.processingStatus || "").toLowerCase())
-  ).length;
-
-  return (
-    <div>
-      {/* Header level 2 — the band. Counts sit inline rather than eating a card row. */}
-      <BandHeader
-        title="Documents"
-        subtitle="Warranty PDFs, read and broken into coverage components."
-        stats={[
-          { label: "Documents", value: documents.length },
-          { label: "Components", value: coverageTotal },
-          { label: "Needs review", value: needsReview },
-        ]}
-        action={
-          showUpload ? (
-            <Link href="/upload" style={{ textDecoration: "none" }}>
-              <SkyButton>
-                <Upload size={15} />
-                Upload
-              </SkyButton>
-            </Link>
-          ) : undefined
-        }
-      />
-
-      <div style={{ padding: "20px 28px 28px" }}>
-
-      {loadError && (
-        <div
-          className="card"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "10px 16px",
-            marginBottom: 16,
-            fontSize: 13,
-            color: "var(--state-failed)",
-            background: "var(--error-bg)",
-          }}
-        >
-          <AlertCircle size={15} style={{ flexShrink: 0 }} />
-          {loadError}
+  return <>
+    <BandHeader title="Documents" count={loading || loadError ? undefined : total}
+      subtitle={total > documents.length ? "Showing the latest " + documents.length + " uploads" : "Warranty PDFs and their coverage details"}
+      action={showUpload && <Link href="/upload" className="action"><Upload size={16} />Upload warranty</Link>} />
+    <div className="library document-library">
+      <div className="library-tools">
+        <div className="segments" role="group" aria-label="Filter documents">
+          {["All","Processed","Pending review","Failed", ...(canManage ? ["Archived"] : [])].map(item =>
+            <button type="button" key={item} aria-pressed={item === filter} onClick={() => setFilter(item)}>{item}</button>)}
         </div>
-      )}
-
-      {/* Search/filter bar */}
-      <div
-        className="card"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          padding: "10px 16px",
-          marginBottom: 16,
-        }}
-      >
-        <Search size={16} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
-        <input
-          type="text"
-          placeholder="Search documents..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          style={{
-            flex: 1,
-            border: "none",
-            background: "transparent",
-            fontSize: 13,
-            color: "var(--text-primary)",
-            outline: "none",
-          }}
-        />
-        <button
-          type="button"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontSize: 12,
-            padding: "5px 12px",
-            borderRadius: "var(--r-sm)",
-            border: "1px solid var(--border)",
-            background: "transparent",
-            color: "var(--text-secondary)",
-            cursor: "pointer",
-          }}
-        >
-          <Filter size={13} />
-          Filter
-        </button>
+        <label className="file-search">
+          <Search size={17} />
+          <input type="search" aria-label="Search documents" placeholder="Search filenames" value={search} onChange={e => setSearch(e.target.value)} />
+        </label>
       </div>
-
-      {/* Document table */}
-      <div className="card" style={{ overflow: "hidden" }}>
-        {/* Header row */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 120px 100px 160px 120px 40px",
-            gap: 12,
-            padding: "12px 20px",
-            fontSize: 11,
-            fontWeight: 500,
-            color: "var(--text-muted)",
-            textTransform: "uppercase",
-            letterSpacing: "0.06em",
-            borderBottom: "1px solid var(--border)",
-            background: "var(--bg-raised)",
-          }}
-        >
-          <span>Document</span>
-          <span>Type</span>
-          <span>Coverages</span>
-          <span>Status</span>
-          <span>Uploaded</span>
-          <span />
-        </div>
-
-        {/* Loading skeletons */}
-        {loading
-          ? Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                style={{
-                  height: 56,
-                  margin: "0 20px",
-                  borderBottom: "1px solid var(--border)",
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                <div
-                  style={{
-                    height: 14,
-                    width: `${30 + Math.random() * 40}%`,
-                    background: "var(--bg-hover)",
-                    borderRadius: 4,
-                    animation: "breathe 1.4s ease-in-out infinite",
-                    animationDelay: `${i * 200}ms`,
-                  }}
-                />
-              </div>
-            ))
-          : null}
-
-        {/* Empty state */}
-        {!loading && filtered.length === 0 && (
-          <div style={{ textAlign: "center", padding: "56px 16px" }}>
-            <div
-              style={{
-                width: 56,
-                height: 56,
-                borderRadius: "50%",
-                background: "var(--accent-soft)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                margin: "0 auto 16px",
-              }}
-            >
-              <FileText size={24} style={{ color: "var(--accent)" }} />
-            </div>
-            <p
-              style={{
-                color: "var(--text-secondary)",
-                marginBottom: 8,
-                fontSize: 14,
-                fontWeight: 500,
-              }}
-            >
-              {search ? "No matching documents" : "No documents yet"}
-            </p>
-            <Link
-              href="/upload"
-              style={{ color: "var(--accent)", fontSize: 13, fontWeight: 500 }}
-            >
-              Upload your first document →
-            </Link>
-          </div>
-        )}
-
-        {/* Document rows */}
-        {!loading &&
-          filtered.map((doc, i) => (
-            <div
-              key={doc.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => router.push(`/documents/${doc.id}`)}
-              onKeyDown={(e) => e.key === "Enter" && router.push(`/documents/${doc.id}`)}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 120px 100px 160px 120px 40px",
-                gap: 12,
-                alignItems: "center",
-                height: 56,
-                padding: "0 20px",
-                borderBottom:
-                  i < filtered.length - 1 ? "1px solid var(--border)" : "none",
-                cursor: "pointer",
-                transition: "background 120ms ease",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "var(--bg-hover)";
-                const chevron = e.currentTarget.querySelector(
-                  ".row-chevron"
-                ) as HTMLElement;
-                if (chevron) chevron.style.opacity = "1";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "transparent";
-                const chevron = e.currentTarget.querySelector(
-                  ".row-chevron"
-                ) as HTMLElement;
-                if (chevron) chevron.style.opacity = "0";
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  minWidth: 0,
-                }}
-              >
-                <div
-                  style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: "var(--r-sm)",
-                    background: "var(--accent-soft)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  <FileText size={15} style={{ color: "var(--accent)" }} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <span
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 500,
-                      color: "var(--text-primary)",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                      display: "block",
-                    }}
-                  >
-                    {doc.originalFilename}
-                  </span>
-                  <span
-                    className="mono"
-                    style={{
-                      fontSize: 10,
-                      color: "var(--text-muted)",
-                    }}
-                  >
-                    {doc.id.slice(0, 8)}
-                  </span>
-                </div>
-              </div>
-              <div>
-                <TypePill type={doc.documentType || "generic_document"} />
-              </div>
-              <div>
-                <MonoChip value={String(doc.coverageCount ?? 0)} />
-              </div>
-              <div>
-                <StatusPill status={doc.processingStatus} />
-              </div>
-              <span
-                style={{
-                  fontSize: 12,
-                  color: "var(--text-muted)",
-                  fontFamily: "'IBM Plex Mono', monospace",
-                }}
-              >
-                {relativeDate(doc.uploadedAt)}
-              </span>
-              <ChevronRight
-                size={16}
-                className="row-chevron"
-                style={{ color: "var(--text-muted)", opacity: 0, transition: "opacity 120ms ease" }}
-              />
-            </div>
-          ))}
-        </div>
+      {loadError && <div role="alert" className="notice">{loadError} <button className="underline" onClick={fetchDocs}>Retry</button></div>}
+      <div className="card table-scroll">
+        {loading ? <p className="animate-breathe p-8" role="status">Loading warranties…</p>
+        : filtered.length ? <table className="data-table">
+          <thead><tr>{["Document","Type","Coverages","Status","Uploaded", ...(canManage ? [""] : [])].map((h, i) => <th scope="col" key={h || i}>{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
+          <tbody>{filtered.map(doc => <tr key={doc.id}>
+            <td><Link className="file-link" href={"/documents/" + doc.id}>
+              <FileText size={18} /><span>{doc.originalFilename}<code>{doc.id.slice(0,8)}</code></span>
+            </Link></td>
+            <td><TypePill type={doc.documentType || "generic_document"} /></td>
+            <td className="tnum">{doc.coverageCount ?? 0}<span className="count-suffix"> coverages</span></td>
+            <td><DocumentStatusBadge status={documentStatus(doc)} /></td>
+            <td>{relativeDate(doc.uploadedAt)}</td>
+            {canManage && <td style={{ textAlign: "right" }}>
+              <DeleteDocumentButton compact={!showArchived} documentId={doc.id} filename={doc.originalFilename} role={role}
+                archived={doc.currentRepository === "archived"} onDone={fetchDocs} />
+            </td>}
+          </tr>)}</tbody>
+        </table>
+        : !loadError && (documents.length ? <EmptyState icon={Search} title="No matching documents" description="Try another filename or filter." />
+          : <EmptyState icon={FileText} title="No warranties uploaded" description="Upload a PDF to send it for review." action={showUpload ? { href: "/upload", label: "Upload warranty" } : undefined} />)}
       </div>
     </div>
-  );
+  </>;
 }

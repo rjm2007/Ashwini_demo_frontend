@@ -63,6 +63,7 @@ export default function MicButton({ onTranscribed }: { onTranscribed: (text: str
         type="button"
         onClick={isRecording ? stopRecording : startRecording}
         disabled={isBusy}
+        aria-label={isRecording ? "Stop recording" : "Record defect description"}
         title={isRecording ? "Stop recording" : isBusy ? "Transcribing..." : "Speak your defect description (any language)"}
         style={{
           width: 42,
@@ -77,10 +78,7 @@ export default function MicButton({ onTranscribed }: { onTranscribed: (text: str
             ? "linear-gradient(135deg, var(--state-failed), var(--state-failed))"
             : "linear-gradient(135deg, var(--accent), var(--accent-hover))",
           color: "var(--accent-fg)",
-          boxShadow: isRecording
-            ? "0 0 0 6px rgba(240,113,111,0.16), 0 4px 14px rgba(240,113,111,0.4)"
-            : "0 0 0 4px rgba(240,166,74,0.12), 0 4px 14px rgba(240,166,74,0.35)",
-          animation: isRecording ? "mic-pulse 1.1s ease-in-out infinite" : "mic-glow 2.4s ease-in-out infinite",
+          boxShadow: isRecording ? "0 0 0 5px var(--error-bg)" : "0 0 0 4px var(--accent-soft)",
           transition: "transform 120ms ease",
         }}
         onMouseDown={(e) => (e.currentTarget.style.transform = "scale(0.94)")}
@@ -107,26 +105,6 @@ export default function MicButton({ onTranscribed }: { onTranscribed: (text: str
       </span>
       {error && <span style={{ fontSize: 10, color: "var(--state-failed)", maxWidth: 140, textAlign: "right" }}>{error}</span>}
 
-      <style jsx>{`
-        @keyframes mic-glow {
-          0%, 100% {
-            box-shadow: 0 0 0 4px rgba(240,166,74, 0.12), 0 4px 14px rgba(240,166,74, 0.35);
-          }
-          50% {
-            box-shadow: 0 0 0 7px rgba(240,166,74, 0.18), 0 4px 18px rgba(240,166,74, 0.5);
-          }
-        }
-        @keyframes mic-pulse {
-          0%, 100% {
-            box-shadow: 0 0 0 6px rgba(240,113,111, 0.16), 0 4px 14px rgba(240,113,111, 0.4);
-            transform: scale(1);
-          }
-          50% {
-            box-shadow: 0 0 0 10px rgba(240,113,111, 0.22), 0 4px 18px rgba(240,113,111, 0.55);
-            transform: scale(1.04);
-          }
-        }
-      `}</style>
     </div>
   );
 }

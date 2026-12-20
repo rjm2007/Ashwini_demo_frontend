@@ -27,20 +27,30 @@ function act2Started(events: PipelineEvent[]): boolean {
   return events.some((e) => e.act === 2);
 }
 
-function shouldPoll(processingStatus: string, events: PipelineEvent[]): boolean {
+const POLL_MS = 2000;
+
+/**
+ * Poll only while the pipeline can still move. `awaiting_certification` is a
+ * resting state (it waits for a human) unless the document is being certified
+ * right now or Act 2 has already started.
+ */
+function shouldPoll(processingStatus: string, events: PipelineEvent[], certifying: boolean): boolean {
+  if (!processingStatus) return false; // document not loaded yet — the effect re-runs once it is
   if (TERMINAL_STATES_ACT2.includes(processingStatus)) return false;
-  if (TERMINAL_STATES_ACT1.includes(processingStatus) && !act2Started(events)) return false;
+  if (TERMINAL_STATES_ACT1.includes(processingStatus) && !certifying && !act2Started(events)) return false;
   return true;
 }
 
-export function usePipelineEvents(docId: string, processingStatus: string) {
+export function usePipelineEvents(docId: string, processingStatus: string, certifying = false) {
   const [events, setEvents] = useState<PipelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const eventsRef = useRef<PipelineEvent[]>([]);
 
   useEffect(() => {
     if (!docId) return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
     const fetchEvents = async () => {
       try {
@@ -51,24 +61,33 @@ export function usePipelineEvents(docId: string, processingStatus: string) {
         if (!cancelled) {
           eventsRef.current = normalized;
           setEvents(normalized);
+          setError("");
           setLoading(false);
         }
-      } catch {
-        if (!cancelled) setLoading(false);
+      } catch (err: any) {
+        if (!cancelled) {
+          setError(String(err.response?.data?.message || "Could not load processing events."));
+          setLoading(false);
+        }
       }
     };
 
-    fetchEvents();
-    const interval = setInterval(() => {
-      if (!shouldPoll(processingStatus, eventsRef.current)) return;
-      fetchEvents();
-    }, 1000);
+    // One fetch, then schedule the next only while polling is still needed.
+    // A terminal status means no timer is ever created.
+    const tick = async () => {
+      await fetchEvents();
+      if (cancelled) return;
+      if (shouldPoll(processingStatus, eventsRef.current, certifying)) {
+        timer = setTimeout(tick, POLL_MS);
+      }
+    };
+    tick();
 
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      if (timer) clearTimeout(timer);
     };
-  }, [docId, processingStatus]);
+  }, [docId, processingStatus, certifying]);
 
-  return { events, loading };
+  return { events, loading, error };
 }

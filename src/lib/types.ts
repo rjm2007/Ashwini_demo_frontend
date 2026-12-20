@@ -216,15 +216,7 @@ export interface EvidencePayload {
   page?: number;
 }
 
-export type CoverageDecision =
-  | "covered"
-  | "not_covered"
-  | "partial"
-  | "insufficient_evidence"
-  | "answered"
-  | "not_in_document"
-  | "needs_clarification"
-  | "covered_with_limits";
+export type CoverageDecision = "COVERED" | "POSSIBLY_COVERED" | "NOT_COVERED" | "INFORMATION_ONLY";
 
 export type ConfidenceBand = "high" | "medium" | "low";
 
@@ -250,15 +242,20 @@ export interface ClauseResult {
   why_matched: string;
   page_number?: number;
   chunk_id?: string;
-  decision: "COVERED" | "POSSIBLY_COVERED" | "NOT_COVERED" | "INFORMATION_ONLY";
+  decision: CoverageDecision;
   asset_eligibility: ClauseEligibility;
   explanation: string;
+  /** The clause's own words from the PDF, for the quote card and the PDF highlight. */
+  quote?: string;
+  document_id?: string;
+  /** Row position on the page (Docling, PDF points) when the clause came from a parsed table. */
+  bbox?: { l: number; t: number; r: number; b: number; coord_origin?: string } | null;
 }
 
 export interface MultiDecisionResponse {
   responseType: "multi_decision";
   request_id: string;
-  primary_decision: "COVERED" | "POSSIBLY_COVERED" | "NOT_COVERED" | "INFORMATION_ONLY";
+  primary_decision: CoverageDecision;
   overall_confidence_score: number;
   defect_interpretation: Record<string, unknown>;
   asset: Record<string, unknown>;
@@ -313,6 +310,14 @@ export interface EligibleVehicleGroup {
   model: string;
   year: number | null;
   vehicles: EligibleVehicleOption[];
+}
+
+export type VehicleAvailabilityStatus = "available" | "processing" | "pending_review" | "not_found";
+
+export interface VehicleAvailability {
+  status: VehicleAvailabilityStatus;
+  message: string;
+  documents: { documentId: string; filename: string; make: string | null; model: string | null; year: number | null }[];
 }
 
 export type CallLogStatus = "in_progress" | "completed" | "failed";

@@ -2,231 +2,186 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/inter-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
 
-/* ============================================================================
-   DEPOT AT DUSK
-   ----------------------------------------------------------------------------
-   One token set for the whole product. Every variable name below already
-   existed and is consumed by ~70 components — only the values changed, so the
-   majority of the UI re-themes without being edited.
-
-   Rules this palette encodes (see new-design/new-design.md):
-     · Amber (--accent) is brand and interaction ONLY. It is never a status.
-       Warnings use --warning, which is deliberately duller.
-     · Ink is warm off-white (#F0EDE8). Pure white glares on this ground.
-     · Semantic backgrounds are the status hue at 13% alpha — never a solid tint.
-     · --info is reserved for the driver's voice in transcripts and
-       INFORMATION_ONLY clauses. Nothing else.
-   ========================================================================== */
-
+/* Pacific Crossing */
 :root {
-  /* ── Surfaces ───────────────────────────────────────────────────────────
-     Ground is blue-biased, never pure black, so amber reads warm against it. */
-  --bg-page:          #10131B;
-  --bg-surface:       #171B24;
-  --bg-raised:        #1C212C;
-  --bg-sunk:          #0D1017;   /* inputs and wells read as recessed */
-  --bg-hover:         #222836;
-  --bg-selected:      rgba(240,166,74,0.06);
-  --bg-sidebar:       #0C0F15;
-  --bg-sidebar-hover: #161B26;
-  --bg-sidebar-active:#1C2130;
-
-  /* Aliases for names components already reference. These were previously
-     UNDECLARED, so every rule using them silently failed. */
-  --bg-panel:         var(--bg-surface);
-  --bg-primary:       var(--bg-hover);
-
-  /* ── Borders ──────────────────────────────────────────────────────────── */
-  --border:           #242935;
-  --border-strong:    #2E3542;
-  --border-accent:    rgba(240,166,74,0.42);
-  --border-sidebar:   #1E232E;
-
-  /* ── Text ─────────────────────────────────────────────────────────────── */
-  --text-primary:     #F0EDE8;
-  --text-secondary:   #A9A69F;
-  --text-muted:       #75726C;
-  --text-inverse:     #1D1103;   /* text ON an amber fill, not white */
-  --text-sidebar:     #8A8880;
-  --text-sidebar-active: #F0A64A;
-  --text-sidebar-dim: #5E5C57;
-
-  /* ── Accent: dusk amber ───────────────────────────────────────────────── */
-  --accent:           #F0A64A;
-  --accent-hover:     #F7B968;
-  --accent-press:     #D8912F;
-  --accent-fg:        #1D1103;
-  --accent-soft:      rgba(240,166,74,0.14);
-  --accent-ring:      rgba(240,166,74,0.38);
-  --accent-dim:       rgba(240,166,74,0.10);
-  --accent-light:     var(--accent-soft);  /* was undeclared */
-  --accent-blue:      #7FB8E8;
-
-  /* ── Status ───────────────────────────────────────────────────────────── */
-  --state-running:    #F0A64A;
-  --state-done:       #54C98D;
-  --state-failed:     #F0716F;
-  --state-idle:       #4A4F5C;
-  --state-skipped:    #5E626C;
-
-  --success-bg:       rgba(84,201,141,0.13);
-  --warning:          #EDB454;
-  --warning-bg:       rgba(237,180,84,0.13);
-  --error-bg:         rgba(240,113,111,0.13);
-  --info:             #7FB8E8;
-  --info-bg:          rgba(127,184,232,0.13);
-  --neu-bg:           rgba(169,166,159,0.10);
-
-  /* ── Certify gate ─────────────────────────────────────────────────────── */
-  --gate-amber:       #EDB454;
-  --gate-amber-bg:    rgba(237,180,84,0.13);
-  --gate-color:       #EDB454;
-  --gate-bg:          rgba(237,180,84,0.13);
-
-  /* ── Required-fields warning (this one is red, despite the name) ──────── */
-  --warn-bg:          rgba(240,113,111,0.13);
-  --warn-border:      #F0716F;
-
-  /* ── Confidence ───────────────────────────────────────────────────────── */
-  --conf-high:        #54C98D;   /* >= 0.85 */
-  --conf-medium:      #EDB454;   /* 0.70 – 0.84 */
-  --conf-low:         #F0716F;   /* < 0.70 — never auto-decides */
-  /* Aliases: ConfidenceBand.tsx reads these spellings. Previously undeclared,
-     so all three of its colours resolved to nothing. */
-  --confidence-high:  var(--conf-high);
-  --confidence-mid:   var(--conf-medium);
-  --confidence-low:   var(--conf-low);
-
-  /* ── Coverage decision ────────────────────────────────────────────────── */
-  --cov-covered:      #54C98D;
-  --cov-not-covered:  #F0716F;
-  --cov-partial:      #EDB454;
-  --cov-unknown:      #75726C;
-
-  /* ── Categorical palette (embedding clusters, chunk map, chips) ────────
-     Lifted for a dark ground and separated in lightness as well as hue so the
-     set survives colour-vision deficiency. */
-  --cat-coverage:     #8B93FF;
-  --cat-vehicle:      #6FA8F5;
-  --cat-claims:       #F0A64A;
-  --cat-terms:        #A98BF0;
-  --cat-exclusions:   #F0716F;
-  --cat-emissions:    #4ACBBC;
-
-  /* ── Depth ────────────────────────────────────────────────────────────
-     On a dark ground most lift comes from an inset top highlight, not a drop
-     shadow. Shadows here stay low-opacity so they read as depth, not mud. */
-  --shadow-xs:     0 1px 2px rgba(0,0,0,0.30);
-  --shadow-sm:     0 1px 3px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.25);
-  --shadow-md:     0 4px 16px rgba(0,0,0,0.40);
-  --shadow-lg:     0 12px 32px rgba(0,0,0,0.55);
-  --shadow-accent: 0 6px 20px rgba(240,166,74,0.28);
-  --highlight-top: inset 0 1px 0 rgba(255,255,255,0.10);
-
-  /* ── The sky ──────────────────────────────────────────────────────────
-     178deg, not 180deg: a 2° tilt stops the bands reading as a CSS gradient. */
-  --sky: linear-gradient(178deg,
-           #141A33 0%, #2A2544 32%, #5B3550 58%, #94502F 80%, #C4762C 100%);
-  --sky-band: linear-gradient(178deg,
-           #141A33 0%, #2D2646 46%, #6A3C48 84%, #8E4E31 100%);
-  --sun: radial-gradient(circle,
-           #FFC978 0%, rgba(255,180,90,0.34) 42%, transparent 70%);
-  --sky-ink:      #FFF6EA;
-  --sky-ink-dim:  rgba(255,246,234,0.72);
-  --sky-glass:    rgba(12,14,20,0.50);
-  --sky-glass-br: rgba(255,255,255,0.13);
-  --depot:        #0C0F17;
-
-  /* ── Radii ────────────────────────────────────────────────────────────── */
-  --r-sm: 7px;
-  --r-md: 10px;
-  --r-lg: 14px;
-  --r-xl: 20px;
-  --r-pill: 999px;
-
-  /* ── Motion ───────────────────────────────────────────────────────────── */
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-
   color-scheme: dark;
-}
+  --bg-page: #0a101b;
+  --bg-surface: #111a28;
+  --bg-raised: #182335;
+  --bg-sunk: #0b1321;
+  --bg-hover: #22324b;
+  --bg-selected: #ff815812;
+  --bg-sidebar: #0d1522;
+  --bg-sidebar-hover: var(--bg-raised);
+  --bg-sidebar-active: var(--accent-soft);
+  --bg-panel: var(--bg-surface);
+  --bg-primary: var(--bg-hover);
+  --border: #263244;
+  --border-strong: #43546d;
+  --border-field: #556982;
+  --border-accent: #ff815875;
+  --border-sidebar: #263244;
+  --text-primary: #fbf7ef;
+  --text-secondary: #cbd5e3;
+  --text-muted: #a6b2c6;
+  --text-inverse: #1c1010;
+  --text-sidebar: var(--text-secondary);
+  --text-sidebar-active: var(--accent-hover);
+  --text-sidebar-dim: #93a3ba;
 
-body {
-  margin: 0;
-  background: var(--bg-page);
-  color: var(--text-primary);
-  font-family: 'Inter', sans-serif;
-  font-size: 14px;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-}
+  --accent: #ff8158;
+  --accent-hover: #ff9a78;
+  --accent-press: #ef6d43;
+  --accent-fg: var(--text-inverse);
+  --accent-soft: #ff815818;
+  --accent-ring: var(--accent);
+  --accent-dim: #ff815812;
+  --accent-light: var(--accent-soft);
+  --accent-blue: var(--info);
 
-.mono { font-family: 'IBM Plex Mono', monospace; }
+  --info: #86baff;
+  --info-bg: #86baff1a;
+  --state-running: var(--info);
+  --state-done: #63dfb5;
+  --state-failed: #ff929b;
+  --state-idle: #bcc6d8;
+  --state-skipped: var(--text-muted);
+  --success-bg: #63dfb515;
+  --warning: #ffc06d;
+  --warning-bg: #ffc06d17;
+  --error-bg: #ff929b15;
+  --neu-bg: #bcc6d812;
+  --gate-amber: var(--info);
+  --gate-amber-bg: var(--info-bg);
+  --gate-color: var(--info);
+  --gate-bg: var(--info-bg);
+  --warn-bg: var(--error-bg);
+  --warn-border: var(--state-failed);
+  --conf-high: var(--state-done);
+  --conf-medium: var(--warning);
+  --conf-low: var(--state-failed);
+  --confidence-high: var(--conf-high);
+  --confidence-mid: var(--conf-medium);
+  --confidence-low: var(--conf-low);
+  --cov-covered: var(--state-done);
+  --cov-not-covered: var(--state-failed);
+  --cov-unknown: var(--state-idle);
+  --cat-coverage: #a1c5e9;
+  --cat-vehicle: #86baff;
+  --cat-claims: #ffca84;
+  --cat-terms: #e0a0e5;
+  --cat-exclusions: var(--state-failed);
+  --cat-emissions: #7de3d9;
+
+  --highlight-top: inset 0 1px 0 #ffffff06;
+  --shadow-xs: var(--highlight-top), 0 1px 3px #0002;
+  --shadow-sm: var(--highlight-top), 0 3px 12px #0003;
+  --shadow-md: var(--highlight-top), 0 8px 32px #00000040;
+  --shadow-lg: var(--highlight-top), 0 16px 64px #0006;
+  --shadow-accent: 0 4px 22px #ff815826;
+  --sky: radial-gradient(ellipse at 85% 115%, #b65c42, transparent 70%), #19283d;
+  --sky-band: linear-gradient(110deg, #19283d, #30425b);
+  --sun: radial-gradient(circle, #ff815880, transparent 70%);
+  --sky-ink: var(--text-primary);
+  --sky-ink-dim: var(--text-secondary);
+  --sky-glass: #101927ce;
+  --sky-glass-br: #ffffff28;
+  --depot: #101729;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+  --ease-out: cubic-bezier(.23, .82, .25, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --quick: 150ms;
+  --enter: 280ms;
+  --reveal: 600ms;
+  --topbar-height: 68px;
+  --gutter: clamp(16px, 2.5vw, 40px);
+}
+body { margin: 0; background: var(--bg-page); color: var(--text-primary); font: 450 14px/1.5 Inter, sans-serif; letter-spacing: -.016em; }
+.mono, code, kbd { font-family: 'IBM Plex Mono', monospace; }
 .tnum { font-variant-numeric: tabular-nums; }
 a { color: inherit; text-decoration: none; }
+::selection { background: #ff815845; color: white; }
+input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
+button:disabled { cursor: not-allowed; }
+*:focus-visible { outline: 2px solid var(--accent-ring) !important; outline-offset: 3px; }
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 
-/* ── Cards ── */
-.card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-xs);
+.card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-xs); }
+.card-hover:hover { border-color: var(--border-strong); }
+.glass { background: var(--sky-glass); backdrop-filter: blur(16px); border: 1px solid var(--sky-glass-br); box-shadow: var(--shadow-lg); }
+.action, .icon-button {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  gap: 8px; font-size: 13px; font-weight: 620; line-height: 1.3; min-height: 40px;
+  padding: 9px 15px; border-radius: var(--r-md); transition: transform var(--quick) var(--ease-out);
 }
-.card-hover:hover {
-  box-shadow: var(--shadow-md);
-  border-color: var(--border-strong);
-  transition: box-shadow .2s ease, border-color .2s ease;
-}
-
-/* ── Glass, for panels that sit on the sky ── */
-.glass {
-  background: var(--sky-glass);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--sky-glass-br);
-  box-shadow: var(--highlight-top);
-}
-
-/* ── Scrollbar ── */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #2E3542; border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: #3A4250; }
-::-webkit-scrollbar-track { background: transparent; }
-
-::selection { background: rgba(240,166,74,0.28); color: var(--text-primary); }
-
-/* ── Utility animations ── */
-@keyframes breathe    { 0%,100%{opacity:1} 50%{opacity:0.4} }
-@keyframes slideIn    { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
-@keyframes fadeIn     { from{opacity:0} to{opacity:1} }
-@keyframes spin       { to{transform:rotate(360deg)} }
-@keyframes pulse-ring { 0%{transform:scale(0.95);opacity:0.6} 100%{transform:scale(1.3);opacity:0} }
-@keyframes pageIn     { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
-@keyframes fadeSlide  { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:none} }
-@keyframes scaleIn    { from{opacity:0;transform:scale(0.96)} to{opacity:1;transform:none} }
-
-.animate-breathe    { animation: breathe 1.8s ease-in-out infinite; }
-.animate-slide-in   { animation: slideIn 200ms var(--ease-out) forwards; }
-.animate-fade-in    { animation: fadeIn 200ms ease-out forwards; }
-.animate-spin       { animation: spin 1s linear infinite; }
-/* These three were referenced by components but never defined, so the elements
-   using them rendered with no entrance at all. */
-.animate-page-in    { animation: pageIn 260ms var(--ease-out) forwards; }
-.animate-fade-slide { animation: fadeSlide 300ms var(--ease-out) forwards; }
-.animate-scale-in   { animation: scaleIn 200ms var(--ease-out) forwards; }
-
-/* ── Focus ring ── */
-*:focus-visible {
-  outline: 2px solid var(--accent-ring);
-  outline-offset: 2px;
-}
-
-/* ── Reduced motion ── */
+.action { background: var(--accent); color: var(--accent-fg); }
+.action:hover:enabled, a.action:hover { background: var(--accent-hover); }
+.action:active:enabled { transform: scale(.98); }
+.action:disabled { opacity: .65; }
+.icon-button { width: 38px; padding: 0; color: var(--text-secondary); }
+.icon-button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.eyebrow { color: var(--text-muted); }
+.notice { font-size: 13px; padding: 12px 16px; color: var(--info); background: var(--info-bg); border-radius: var(--r-md); overflow-wrap: anywhere; }
+.notice[role=alert] { color: var(--state-failed); background: var(--error-bg); }
+@keyframes breathe { 50% { opacity: .45; } }
+@keyframes slideIn { from { opacity: 0; transform: translateY(6px); } }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse-ring { from {opacity: 1; transform: scale(.95);} to {opacity: 0; transform: scale(1.3);} }
+@keyframes scaleIn { from { opacity: 0; transform: scale(.96); } }
+.animate-breathe { animation: breathe 1.8s ease-in-out infinite; }
+.animate-slide-in, .animate-page-in, .animate-fade-slide { animation: slideIn var(--enter) var(--ease-out) backwards; }
+.animate-fade-in { animation: fadeIn var(--enter) ease-out backwards; }
+.animate-spin { animation: spin 1s linear infinite; }
+.animate-scale-in { animation: scaleIn var(--enter) var(--ease-out) backwards; }
+/* Constrain legacy inline transitions as screens move to shared components. */
+*, *::before, *::after { transition-property: transform, opacity !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
+.brand { display: inline-flex; align-items: center; gap: 10px; line-height: 1; font-size: 28px; font-weight: 825; font-style: italic; letter-spacing: -.079em; color: #fff8ec; }
+.brand svg { width: 1.24em; height: 1.1em; color: var(--accent); }
+.kicker { display: flex; gap: 10px; align-items: center; color: var(--text-primary); }
+.kicker::before { content: ""; width: 28px; height: 2px; background: var(--accent); }
+.eyebrow, .kicker { font: 500 11px/1.4 "IBM Plex Mono", monospace; letter-spacing: .095em; text-transform: uppercase; }
+.title-period { color: var(--accent); }
+dialog { color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: 0; }
+dialog::backdrop { background: #030712ba; }
+body:has(dialog[open]) { overflow: hidden; }
+.status-chip { display: inline-flex; align-items: center; gap: 6px; width: fit-content; border-radius: 16px; font-size: 12px; font-weight: 550; line-height: 1.35; background: color-mix(in srgb, currentColor 9%, transparent); padding: 5px 9px; }
+.status-chip svg, .status-point { flex: none; }
+.status-point { display: inline-block; width: 7px; height: 7px; border-radius: 100%; background: currentColor; }
+
+/* Pacific Crossing shares one canvas and one motion control per scene. */
+.crossing, .crossing canvas, .crossing::after { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.crossing { z-index: -1; background: linear-gradient(#172944, #a26655 60%, #101729); }
+.crossing::after { content: ""; }
+.scenic-control { position: absolute; display: flex; align-items: center; gap: 14px; z-index: 1; font-weight: 590; }
+.scenic-control button {
+  display: grid; place-items: center; width: 40px; height: 40px;
+  border: 1px solid #ffffff55; border-radius: 50%; background: #0b13239e;
+}
+.scenic-control button:hover { background: #192b47; }
+.scenic-control small { display: block; font-weight: 460; margin-top: 2px; color: var(--text-secondary); }
+@media (max-width: 680px) { :root { --topbar-height: 60px; } }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   ShieldCheck, Loader2, CheckCircle2, AlertCircle, Gauge, Target, ClipboardCheck,
 } from "lucide-react";
@@ -17,7 +16,6 @@ interface ApprovalCardProps {
 }
 
 type ApprovalState = "idle" | "confirming" | "loading" | "success" | "error";
-const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function extractConfidence(s?: DocumentMasterSchema): number | null {
   if (!s?.quality) {
@@ -40,7 +38,7 @@ function extractValidation(s?: DocumentMasterSchema): string {
 
 const inputStyle: React.CSSProperties = {
   width: "100%", padding: "8px 10px", fontSize: 13, color: "var(--text-primary)",
-  background: "var(--bg-raised)", border: "1px solid var(--border)",
+  background: "var(--bg-raised)", border: "1px solid var(--border-field)",
   borderRadius: 6, outline: "none", boxSizing: "border-box",
 };
 const labelStyle: React.CSSProperties = {
@@ -61,7 +59,7 @@ export default function ApprovalCard({
   const [vin, setVin] = useState(String(meta.vin || ""));
   const [chassisId, setChassisId] = useState(String(meta.chassis_id || ""));
   const [purchaseDate, setPurchaseDate] = useState(document.assetPurchaseDate || "");
-  const [currentMileage, setCurrentMileage] = useState(document.assetCurrentMileage ? String(document.assetCurrentMileage) : "");
+  const [currentMileage, setCurrentMileage] = useState(document.assetCurrentMileage != null ? String(document.assetCurrentMileage) : "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -74,7 +72,7 @@ export default function ApprovalCard({
     setVin(String(m.vin || ""));
     setChassisId(String(m.chassis_id || ""));
     setPurchaseDate(document.assetPurchaseDate || "");
-    setCurrentMileage(document.assetCurrentMileage ? String(document.assetCurrentMileage) : "");
+    setCurrentMileage(document.assetCurrentMileage != null ? String(document.assetCurrentMileage) : "");
   }, [document]);
 
   const isCoverageTable = document.documentType === "coverage_code_table";
@@ -82,6 +80,11 @@ export default function ApprovalCard({
   const hasRequiredFields =
     !!make.trim() && (isCoverageTable || !!model.trim());
 
+  const dirty = make !== (document.make || "") || model !== (document.model || "") ||
+    year !== String(document.year ?? "") || vin !== String(meta.vin ?? "") ||
+    chassisId !== String(meta.chassis_id ?? "") || purchaseDate !== (document.assetPurchaseDate || "") ||
+    currentMileage !== String(document.assetCurrentMileage ?? "");
+  const canCertify = hasRequiredFields && !saving && !dirty;
   const confidence = extractConfidence(masterSchema);
   const coverage = extractCoverage(masterSchema);
   const validation = extractValidation(masterSchema);
@@ -131,10 +134,7 @@ export default function ApprovalCard({
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: EASE }}
+    <div className="animate-slide-in"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border)",
@@ -196,10 +196,10 @@ export default function ApprovalCard({
 
       {/* ─── Required-fields FORM ─── */}
       <div style={{ padding: "16px 24px 8px" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <fieldset disabled={state !== "idle" || saving} className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
           <div>
-            <label style={reqLabel}>Make *</label>
-            <input
+            <label htmlFor="approval-make" style={reqLabel}>Make *</label>
+            <input id="approval-make"
               style={inputStyle}
               value={make}
               onChange={(e) => setMake(e.target.value)}
@@ -207,10 +207,10 @@ export default function ApprovalCard({
             />
           </div>
           <div>
-            <label style={isCoverageTable ? labelStyle : reqLabel}>
+            <label htmlFor="approval-model" style={isCoverageTable ? labelStyle : reqLabel}>
               Model {isCoverageTable ? "" : "*"}
             </label>
-            <input
+            <input id="approval-model"
               style={inputStyle}
               value={model}
               onChange={(e) => setModel(e.target.value)}
@@ -218,8 +218,8 @@ export default function ApprovalCard({
             />
           </div>
           <div>
-            <label style={labelStyle}>Year</label>
-            <input
+            <label htmlFor="approval-year" style={labelStyle}>Year</label>
+            <input id="approval-year"
               style={inputStyle}
               value={year}
               onChange={(e) => setYear(e.target.value)}
@@ -227,8 +227,8 @@ export default function ApprovalCard({
             />
           </div>
           <div>
-            <label style={labelStyle}>VIN (optional)</label>
-            <input
+            <label htmlFor="approval-vin" style={labelStyle}>VIN (optional)</label>
+            <input id="approval-vin"
               style={inputStyle}
               value={vin}
               onChange={(e) => setVin(e.target.value)}
@@ -236,8 +236,8 @@ export default function ApprovalCard({
             />
           </div>
           <div style={{ gridColumn: "1" }}>
-            <label style={labelStyle}>Chassis ID (optional)</label>
-            <input
+            <label htmlFor="approval-chassis" style={labelStyle}>Chassis ID (optional)</label>
+            <input id="approval-chassis"
               style={inputStyle}
               value={chassisId}
               onChange={(e) => setChassisId(e.target.value)}
@@ -245,8 +245,8 @@ export default function ApprovalCard({
             />
           </div>
           <div>
-            <label style={labelStyle}>Purchase Date</label>
-            <input
+            <label htmlFor="approval-date" style={labelStyle}>Purchase Date</label>
+            <input id="approval-date"
               type="date"
               style={inputStyle}
               value={purchaseDate}
@@ -254,8 +254,8 @@ export default function ApprovalCard({
             />
           </div>
           <div>
-            <label style={labelStyle}>Current Mileage</label>
-            <input
+            <label htmlFor="approval-mileage" style={labelStyle}>Current Mileage</label>
+            <input id="approval-mileage"
               type="number"
               style={inputStyle}
               value={currentMileage}
@@ -263,7 +263,7 @@ export default function ApprovalCard({
               placeholder="e.g. 120000"
             />
           </div>
-        </div>
+        </fieldset>
 
         <div
           style={{
@@ -278,7 +278,7 @@ export default function ApprovalCard({
           </span>
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || state !== "idle"}
             onClick={save}
             style={{
               display: "flex", alignItems: "center", gap: 6,
@@ -293,7 +293,8 @@ export default function ApprovalCard({
             {saving ? "Saving…" : "Save fields"}
           </button>
         </div>
-        {saved && (
+        {dirty && !saving && <p className="mt-2 text-xs" role="status">Save your changes before approving.</p>}
+        {saved && !dirty && (
           <p style={{ fontSize: 12, color: "var(--state-done)", margin: "8px 0 0" }}>
             Fields saved.
           </p>
@@ -307,40 +308,31 @@ export default function ApprovalCard({
 
       {/* ─── Action area ─── */}
       <div style={{ padding: "8px 24px 20px" }}>
-        <AnimatePresence mode="wait">
           {state === "idle" && (
-            <motion.button
+            <button className="animate-fade-in"
               key="approve"
               type="button"
-              onClick={() => hasRequiredFields && setState("confirming")}
-              disabled={!hasRequiredFields}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              whileTap={{ scale: 0.99 }}
+              onClick={() => canCertify && setState("confirming")}
+              disabled={!canCertify}
               title={hasRequiredFields ? "" : "Fill the required fields above first"}
               style={{
                 width: "100%", padding: "12px 20px", fontSize: 14, fontWeight: 600,
                 color: "var(--accent-fg)",
-                background: hasRequiredFields ? "var(--accent)" : "var(--border-strong)",
+                background: canCertify ? "var(--accent)" : "var(--border-strong)",
                 border: "none", borderRadius: "var(--r-sm)",
-                cursor: hasRequiredFields ? "pointer" : "not-allowed",
-                boxShadow: hasRequiredFields ? "var(--shadow-accent)" : "none",
+                cursor: canCertify ? "pointer" : "not-allowed",
+                boxShadow: canCertify ? "var(--shadow-accent)" : "none",
                 display: "flex", alignItems: "center", justifyContent: "center",
                 gap: 8, letterSpacing: "0.02em",
               }}
             >
               <ShieldCheck size={16} /> APPROVE DOCUMENT
-            </motion.button>
+            </button>
           )}
 
           {state === "confirming" && (
-            <motion.div
+            <div className="animate-slide-in"
               key="confirm"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.2 }}
               style={{
                 background: "rgba(237,180,84,0.06)",
                 border: "1px solid var(--conf-medium)",
@@ -377,28 +369,24 @@ export default function ApprovalCard({
                   Cancel
                 </button>
               </div>
-            </motion.div>
+            </div>
           )}
 
           {state === "loading" && (
-            <motion.div
+            <div className="animate-slide-in"
               key="loading"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "center",
                 gap: 8, padding: "12px", color: "var(--text-secondary)", fontSize: 13,
               }}
             >
               <Loader2 size={16} className="animate-spin" /> Certifying…
-            </motion.div>
+            </div>
           )}
 
           {state === "success" && (
-            <motion.div
+            <div className="animate-slide-in"
               key="success"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "center",
                 gap: 8, padding: "12px",
@@ -406,14 +394,12 @@ export default function ApprovalCard({
               }}
             >
               <CheckCircle2 size={16} /> Certified — running extraction…
-            </motion.div>
+            </div>
           )}
 
           {state === "error" && (
-            <motion.div
+            <div className="animate-slide-in"
               key="error"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
               style={{
                 background: "var(--error-bg)",
                 border: "1px solid var(--state-failed)",
@@ -444,11 +430,10 @@ export default function ApprovalCard({
                   </button>
                 </div>
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
       </div>
-    </motion.div>
+    </div>
   );
 }
 

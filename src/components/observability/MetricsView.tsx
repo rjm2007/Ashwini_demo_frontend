@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo } from "react";
-import { motion } from "framer-motion";
 import { Clock, Zap, HardDrive, Cpu } from "lucide-react";
 import {
   LineChart,
@@ -125,10 +124,7 @@ interface StatTileProps {
 
 function StatTile({ icon, label, value, delay }: StatTileProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay, ease: [0.16, 1, 0.3, 1] }}
+    <div className="animate-slide-in"
       style={{
         background: "var(--bg-raised)",
         border: "1px solid var(--border)",
@@ -164,7 +160,7 @@ function StatTile({ icon, label, value, delay }: StatTileProps) {
       >
         {label}
       </span>
-    </motion.div>
+    </div>
   );
 }
 
@@ -249,10 +245,7 @@ export default function MetricsView({ events, document }: MetricsViewProps) {
   const chartData = useMemo(() => buildChartData(events), [events]);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+    <div className="animate-slide-in"
       style={{ display: "flex", flexDirection: "column", gap: 20 }}
     >
       {/* 4 Stat tiles */}
@@ -387,7 +380,7 @@ export default function MetricsView({ events, document }: MetricsViewProps) {
                   width={55}
                 />
                 <Tooltip content={<CustomTooltip />} />
-                <Line
+                <Line isAnimationActive={false}
                   type="monotone"
                   dataKey="duration"
                   stroke="var(--accent)"
@@ -425,6 +418,6 @@ export default function MetricsView({ events, document }: MetricsViewProps) {
           </div>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 }
