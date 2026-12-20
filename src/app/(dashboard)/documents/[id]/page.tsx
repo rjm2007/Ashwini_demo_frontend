@@ -10,7 +10,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { getUser } from "../../../../lib/auth";
-import { getDocumentSummary } from "../../../../lib/api";
+import api, { getDocumentSummary } from "../../../../lib/api";
 import { useDocument } from "../../../../hooks/useDocument";
 import { usePipelineEvents } from "../../../../hooks/usePipelineEvents";
 import Timeline from "@/components/pipeline/Timeline";
@@ -53,6 +53,16 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
   const coverageReady = certified && processingStatus === "processing_complete";
   const canAsk = coverageReady && (isAdmin || role === "reviewer");
   const isAwaitingCert = processingStatus === "awaiting_certification" && doc?.currentRepository === "pending_review";
+  // A reviewer's part ends at "Approve as reviewer"; after that only an admin can certify.
+  const [waitingForAdmin, setWaitingForAdmin] = useState(false);
+  useEffect(() => {
+    if (!isAwaitingCert || role !== "reviewer") return;
+    let active = true;
+    api.get(`/review/${params.id}/state`, { fresh: true })
+      .then(({ data }) => { if (active) setWaitingForAdmin(data?.finalStatus === "reviewer_approved"); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [isAwaitingCert, role, params.id]);
 
   /* ─── Switch to summary tab when processing completes ─── */
   useEffect(() => {
@@ -169,8 +179,10 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
 
         <div style={{ flex: 1 }} />
 
-        {isAwaitingCert && role === "reviewer" && (
-          <Link className="action" href={`/review/${params.id}`}>Open review</Link>
+        {isAwaitingCert && role === "reviewer" && (waitingForAdmin
+          ? <span className="action" aria-disabled="true" title="You approved this document. An admin needs to certify it."
+              style={{ opacity: .65, cursor: "default", pointerEvents: "none" }}>Waiting for admin</span>
+          : <Link className="action" href={`/review/${params.id}`}>Open review</Link>
         )}
 
         <DeleteDocumentButton documentId={params.id} filename={doc.originalFilename} role={role}

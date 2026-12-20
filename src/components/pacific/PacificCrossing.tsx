@@ -27,7 +27,7 @@ export default function PacificCrossing({ login = false }: { login?: boolean }) 
 
     function draw(now: number) {
       if (!paint || disposed || !visible || document.hidden || !node.width || !node.height) return;
-      if (!previous || now - previous >= 1000 / 32) {
+      if (!previous || now - previous >= 1000 / 24) { // 24 fps is smooth for slow scenery
         if (previous) elapsed.current += Math.min(.074, (now - previous) / 1000) * .63;
         previous = now;
         paint(elapsed.current, window.innerWidth);
@@ -38,7 +38,7 @@ export default function PacificCrossing({ login = false }: { login?: boolean }) 
       cancelAnimationFrame(frame);
       previous = 0;
       const { width, height } = node.getBoundingClientRect();
-      const ratio = Math.min(devicePixelRatio || 1, 1.75, Math.sqrt(2100000 / (width * height)));
+      const ratio = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1300000 / (width * height)));
       node.width = Math.round(width * ratio);
       node.height = Math.round(height * ratio);
       draw(0);

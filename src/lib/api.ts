@@ -68,7 +68,27 @@ api.defaults.adapter = async (config) => {
   return fetchAndStore(key, config);
 };
 
+// ── Warm connection ─────────────────────────────────────────────────────────
+// The API is in the US; opening a new secure connection costs ~1 s from India.
+// Browsers drop idle connections after a few minutes, which made the first
+// click after a pause feel slow. While the tab is visible we send a tiny
+// request if nothing else has gone out for a while, and right away when the
+// user comes back to the tab.
+let lastRequestAt = Date.now();
+const WARM_EVERY_MS = 90_000;
+function keepWarm(minIdleMs: number) {
+  if (typeof window === "undefined" || document.visibilityState !== "visible") return;
+  if (!localStorage.getItem("token") || Date.now() - lastRequestAt < minIdleMs) return;
+  api.get("/auth/me", { fresh: true }).catch(() => undefined);
+}
+if (typeof window !== "undefined") {
+  setInterval(() => keepWarm(WARM_EVERY_MS - 5_000), WARM_EVERY_MS);
+  document.addEventListener("visibilitychange", () => keepWarm(20_000));
+  window.addEventListener("focus", () => keepWarm(20_000));
+}
+
 api.interceptors.request.use((config) => {
+  lastRequestAt = Date.now();
   const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
