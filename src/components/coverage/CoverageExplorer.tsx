@@ -30,10 +30,9 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      <div className="card coverage-title">
-        <div className="kicker">Warranty program</div>
+      <div className="coverage-title">
         <h2>
-          {program.program_name || summary.filename || "Warranty Program"}
+          {program.program_name || summary.filename || "Warranty program"}
         </h2>
         <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-secondary)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           {[
@@ -48,21 +47,19 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
         </p>
       </div>
 
-      <div className="coverage-stats">
+      <dl className="coverage-stats">
         {[
           { label: "Coverages", value: stats.coverage_count ?? rows.length },
           { label: "Time limits", value: stats.with_time_limit ?? 0 },
           { label: "Mileage limits", value: stats.with_mileage_limit ?? 0 },
-          { label: "Confidence", value: stats.extraction_confidence ?? "—" },
+          { label: "Extraction confidence", value: stats.extraction_confidence ?? "—" },
         ].map((tile) => (
-          <div key={tile.label} className="card" style={{ padding: "14px 16px" }}>
-            <div style={{ fontSize: 11, color: "var(--text-muted)", textTransform: "uppercase" }}>
-              {tile.label}
-            </div>
-            <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{tile.value}</div>
+          <div key={tile.label}>
+            <dt>{tile.label}</dt>
+            <dd className="tnum">{tile.value}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <input

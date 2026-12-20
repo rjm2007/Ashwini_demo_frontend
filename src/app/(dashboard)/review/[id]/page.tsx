@@ -161,19 +161,14 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
         <div className="lg:flex-1 lg:min-w-0">
           <StatusBanner finalStatus={state?.finalStatus} />
 
-          <p
-            className="mb-2 text-xs font-bold uppercase tracking-wide"
-            style={{ color: "var(--text-muted)" }}
-          >
-            Document Details
-          </p>
           <div className="card" style={{ padding: 16, marginBottom: 16 }}>
+            <h2 className="mb-3 text-base font-semibold">Vehicle details</h2>
             <MetadataEditor document={document} readOnly={false} />
           </div>
 
           <div className="card" style={{ padding: 16 }}>
-            <h2 className="mb-3 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-              Review Actions
+            <h2 className="mb-3 text-base font-semibold" style={{ color: "var(--text-primary)" }}>
+              Review decision
             </h2>
 
             {message ? (
@@ -195,7 +190,7 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
                 <textarea
                   id="review-comment" value={comment}
                   onChange={(e) => setComment(e.target.value)}
-                  placeholder="Describe your decision..."
+                  placeholder="Explain your decision…"
                   rows={3}
                   style={{ ...textareaStyle, marginBottom: 12 }}
                   onFocus={(e) => {

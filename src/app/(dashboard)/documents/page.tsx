@@ -11,11 +11,15 @@ import TypePill from "../../../components/ui/TypePill";
 
 import { useAuth } from "../../../hooks/useAuth";
 import BandHeader from "../../../components/layout/BandHeader";
-import type { DocumentItem } from "../../../lib/types";
+import type { DocumentDetail } from "../../../lib/types";
 import DeleteDocumentButton from "../../../components/documents/DeleteDocumentButton";
 
 /** Statuses at which nothing changes without a human acting. */
 const RESTING_STATUSES = ["processing_complete", "failed", "awaiting_certification"];
+
+function vehicleName(doc: DocumentDetail) {
+  return [doc.year, doc.make, doc.model].filter(Boolean).join(" ");
+}
 
 function relativeDate(value?: string): string {
   if (!value) return "—";
@@ -35,7 +39,7 @@ export default function DocumentsPage() {
   const [filter, setFilter] = useState("All");
   const [total, setTotal] = useState(0);
   const { user } = useAuth();
-  const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [documents, setDocuments] = useState<DocumentDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
@@ -87,18 +91,19 @@ export default function DocumentsPage() {
     return () => clearInterval(interval);
   }, [anyInFlight, fetchDocs]);
 
+  const term = search.trim().toLowerCase();
   const filtered = documents.filter(doc => {
     const status = documentStatus(doc);
     if (filter === "Processed" && status !== "processing_complete") return false;
     if (filter === "Pending review" && status !== "pending_review" && status !== "reviewer_approved") return false;
     if (filter === "Failed" && status !== "failed") return false;
     if (filter === "Archived" && status !== "archived") return false;
-    return doc.originalFilename.toLowerCase().includes(search.trim().toLowerCase());
+    return [doc.originalFilename, vehicleName(doc), doc.id].some(value => value.toLowerCase().includes(term));
   });
 
   return <>
     <BandHeader title="Documents" count={loading || loadError ? undefined : total}
-      subtitle={total > documents.length ? "Showing the latest " + documents.length + " uploads" : "Warranty PDFs and their coverage details"}
+      subtitle={total > documents.length ? "Showing the latest " + documents.length + " uploads" : undefined}
       action={showUpload && <Link href="/upload" className="action"><Upload size={16} />Upload warranty</Link>} />
     <div className="library document-library">
       <div className="library-tools">
@@ -108,7 +113,7 @@ export default function DocumentsPage() {
         </div>
         <label className="file-search">
           <Search size={17} />
-          <input type="search" aria-label="Search documents" placeholder="Search filenames" value={search} onChange={e => setSearch(e.target.value)} />
+          <input type="search" aria-label="Search documents" placeholder="Search files or vehicles" value={search} onChange={e => setSearch(e.target.value)} />
         </label>
       </div>
       {loadError && <div role="alert" className="notice">{loadError} <button className="underline" onClick={() => fetchDocs(true)}>Retry</button></div>}
@@ -118,10 +123,13 @@ export default function DocumentsPage() {
           <thead><tr>{["Document","Type","Coverages","Status","Uploaded", ...(canManage ? [""] : [])].map((h, i) => <th scope="col" key={h || i}>{h || <span className="sr-only">Actions</span>}</th>)}</tr></thead>
           <tbody>{filtered.map(doc => <tr key={doc.id}>
             <td><Link className="file-link" href={"/documents/" + doc.id}>
-              <FileText size={18} /><span>{doc.originalFilename}<code>{doc.id.slice(0,8)}</code></span>
+              <FileText size={18} />
+              <span title={doc.id}>{doc.originalFilename}
+                {vehicleName(doc) ? <small>{vehicleName(doc)}</small> : <code>{doc.id.slice(0, 8)}</code>}
+              </span>
             </Link></td>
             <td><TypePill type={doc.documentType || "generic_document"} /></td>
-            <td className="tnum">{doc.coverageCount ?? 0}<span className="count-suffix"> coverages</span></td>
+            <td className="tnum">{doc.coverageCount ?? 0}<span className="count-suffix"> {doc.coverageCount === 1 ? "coverage" : "coverages"}</span></td>
             <td><DocumentStatusBadge status={documentStatus(doc)} /></td>
             <td>{relativeDate(doc.uploadedAt)}</td>
             {canManage && <td style={{ textAlign: "right" }}>
@@ -130,7 +138,7 @@ export default function DocumentsPage() {
             </td>}
           </tr>)}</tbody>
         </table>
-        : !loadError && (documents.length ? <EmptyState icon={Search} title="No matching documents" description="Try another filename or filter." />
+        : !loadError && (documents.length ? <EmptyState icon={Search} title="No matching documents" description="Try a different file, vehicle or filter." />
           : <EmptyState icon={FileText} title="No warranties uploaded" description="Upload a PDF to send it for review." action={showUpload ? { href: "/upload", label: "Upload warranty" } : undefined} />)}
       </div>
     </div>

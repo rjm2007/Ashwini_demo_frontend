@@ -26,7 +26,6 @@ export default function ReviewPage() {
     <div className="animate-page-in">
       <BandHeader
         title="Review queue"
-        subtitle="Check the original PDF and vehicle details before making a decision."
         count={loading || error ? undefined : items.length}
       />
 
@@ -52,7 +51,7 @@ export default function ReviewPage() {
               return <tr key={id}>
                 <td><div className="file-link"><FileText size={18} /><span>{filename}</span></div></td>
                 <td>{[meta.make || doc.make, meta.model || doc.model, meta.year || doc.year].filter(Boolean).join(" ") || "Not recorded"}</td>
-                <td>{uploaded ? new Date(uploaded).toLocaleDateString() : "—"}</td>
+                <td>{uploaded ? new Date(uploaded).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—"}</td>
                 <td><DocumentStatusBadge status={item.finalStatus || "pending_review"} /></td>
                 <td><Link className="action" aria-label={"Review " + filename} href={"/review/" + id}>Review</Link></td>
               </tr>;

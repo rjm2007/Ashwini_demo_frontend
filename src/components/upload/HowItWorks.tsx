@@ -13,9 +13,19 @@ function LiveUpload({ id }: { id: string }) {
 }
 
 export default function HowItWorks({ id }: { id?: string }) {
-  return <section className="card p-5">
-    <h2 className="font-semibold">{id ? "Processing progress" : "How your warranty is processed"}</h2>
-    {id ? <LiveUpload id={id} /> : <Timeline />}
-    <p className="text-[var(--text-muted)] text-[13px]">A reviewer accepts or rejects each warranty. Approved files become available for defect checks after indexing.</p>
-  </section>;
+  if (!id) {
+    return (
+      <details className="upload-steps">
+        <summary>How your warranty is processed</summary>
+        <Timeline />
+        <p>A reviewer checks the file before certification. Drivers can use it once indexing is complete.</p>
+      </details>
+    );
+  }
+  return (
+    <section className="card p-5">
+      <h2 className="font-semibold">Processing progress</h2>
+      <LiveUpload id={id} />
+    </section>
+  );
 }

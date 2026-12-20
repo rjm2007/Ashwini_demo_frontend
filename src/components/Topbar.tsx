@@ -9,7 +9,6 @@ import { navigation } from "./Sidebar";
 
 const details: Record<string, string> = {
   documents: "Warranty", review: "Review document", defects: "Coverage check",
-  "call-logs": "Call details",
 };
 
 export default function Topbar({ openMenu }: { openMenu: () => void }) {
@@ -53,10 +52,10 @@ export default function Topbar({ openMenu }: { openMenu: () => void }) {
     <button className="search-trigger" aria-label="Search pages" onClick={openSearch}>
       <Search size={16} /><span>Search pages</span><kbd>⌘ K</kbd>
     </button>
-    <Link className="account" aria-label="Account settings" title={user?.email} href="/settings">
+    <div className="account" title={user?.email} aria-label={`Signed in as ${user?.email ?? name}`}>
       <span className="avatar">{(name || user?.role || "•").slice(0, 2).toUpperCase()}</span>
       <span className="account-name">{name}<small>{user?.role === "user" ? "Driver" : user?.role}</small></span>
-    </Link>
+    </div>
     <dialog className="palette" ref={dialog} aria-label="Search pages"
       onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
       <div className="palette-input">

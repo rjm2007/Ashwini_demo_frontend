@@ -19,22 +19,20 @@
 .login h1 em { display: block; font-weight: 570; }
 .login .scenic-control { left: var(--edge); bottom: 5%; }
 .sign-in {
-  width: clamp(352px, 30vw, 495px); border-radius: 24px;
+  width: clamp(352px, 30vw, 495px); border-radius: var(--r-xl);
   padding: clamp(27px, 2.6vw, 44px); border: 1px solid #ffffff36;
   background: linear-gradient(150deg, #192437eb, #0b1220f7 78%);
   box-shadow: var(--highlight-top), 0 32px 70px #03102241;
   animation: slideIn var(--reveal) var(--ease-out) 110ms backwards;
 }
-.sign-in .eyebrow { color: var(--accent-hover); margin-bottom: 17px; }
-.sign-in h2 { font-size: clamp(30px, 2.45vw, 46px); letter-spacing: -.062em; font-weight: 625; line-height: 1.25; }
-.sign-in p { color: var(--text-muted); margin: 5px 0 26px; }
+.sign-in h2 { font-size: clamp(26px, 2.1vw, 36px); letter-spacing: -.035em; font-weight: 600; margin-bottom: 25px; line-height: 1.25; }
 .sign-in label { display: block; color: #e0e5ee; font-size: 13px; font-weight: 560; margin: 18px 0 7px; }
 .login-field { display: flex; gap: 11px; padding: 0 8px 0 13px; align-items: center; background: #060b1591; border-radius: var(--r-md); border: 1px solid #ffffff40; color: var(--text-muted); }
 .login-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .login-field input { flex: 1; min-width: 0; height: 47px; background: none; outline: none !important; color: var(--text-primary); }
 .sign-in .notice { margin-top: 16px; display: flex; gap: 10px; }
 .sign-in .notice svg { flex-shrink: 0; }
-.sign-in .action { justify-content: space-between; margin-top: 24px; height: 47px; width: 100%; font-size: 14px; font-weight: 680; box-shadow: var(--shadow-accent); }
+.sign-in .action { justify-content: space-between; margin-top: 24px; height: 47px; width: 100%; font-size: 14px; font-weight: 600; }
 @media (min-width: 901px) and (max-width: 1110px) {
   .login { padding-right: 3.5vw; }
   .sign-in { width: 34vw; padding-inline: 24px; }
@@ -49,9 +47,8 @@
   .login-copy .kicker { font-size: 9px; }
   .login h1 { font-size: min(11.4vw, calc(var(--vista) * .133)); margin-top: 12px; }
   .login .scenic-control { top: calc(var(--vista) * .43); left: auto; right: var(--edge); bottom: auto; }
-  .login .scenic-control span, .sign-in .eyebrow { display: none; }
+  .login .scenic-control span { display: none; }
   .sign-in { margin: auto; width: min(92vw,490px); padding: 24px; }
   .sign-in h2 { font-size: 27px; }
-  .sign-in p { margin-bottom: 16px; }
   .login-field input { font-size: 16px; }
 }

@@ -272,14 +272,14 @@ function NewDefectModal({
       onClick={e => { if (e.target === modal.current) onClose(); }}>
       <div className="report-body">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-          <h3 id="report-title" style={{ margin: 0, fontSize: 21, color: COLORS.textPrimary }}>Report a defect</h3>
+          <h3 id="report-title" style={{ margin: 0, fontSize: 21, fontWeight: 600, color: COLORS.textPrimary }}>Report a defect</h3>
           <button aria-label="Close report" className="icon-button" onClick={onClose} style={{ background: "none", border: "none", color: COLORS.textSecondary, cursor: "pointer" }}>
             <X size={18} />
           </button>
         </div>
 
         {/* Step 1 — pick the vehicle type. One entry per unique Make/Model/Year. */}
-        <label htmlFor="vehicle" style={labelStyle}>Vehicle (make · model · year)</label>
+        <label htmlFor="vehicle" style={labelStyle}>Vehicle</label>
         <select
           id="vehicle" value={pickedLabel ? -1 : groupIndex}
           onChange={(e) => onGroupChange(parseInt(e.target.value, 10))}
@@ -298,7 +298,7 @@ function NewDefectModal({
         {/* Step 2 — only shown when this Make/Model/Year has more than one VIN behind it. */}
         {!pickedLabel && selectedGroup && selectedGroup.vehicles.length > 1 && (
           <>
-            <label htmlFor="vin" style={labelStyle}>Which one? (Standard / VIN)</label>
+            <label htmlFor="vin" style={labelStyle}>Warranty or VIN</label>
             <select
               id="vin" value={documentId}
               onChange={(e) => setDocumentId(e.target.value)}
@@ -334,7 +334,7 @@ function NewDefectModal({
         <VehicleAvailabilityChecker defaultOpen={groups.length === 0} onPick={onPickAvailable} />
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <label htmlFor="issue" style={labelStyle}>What's wrong?</label>
+          <label htmlFor="issue" style={labelStyle}>Problem description</label>
           <MicButton
             onTranscribed={(text) =>
               setReportedDefect((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text))
@@ -345,7 +345,7 @@ function NewDefectModal({
           id="issue" value={reportedDefect}
           onChange={(e) => setReportedDefect(e.target.value)}
           rows={3}
-          placeholder="Describe the problem or use the microphone…"
+          placeholder="What happened, and when did it start?"
           style={{ ...inputStyle, marginBottom: 14, resize: "vertical" }}
         />
 
@@ -367,7 +367,7 @@ function NewDefectModal({
         </div>
 
         <p style={{ fontSize: 12, color: COLORS.textSecondary, margin: "0 0 14px" }}>
-          Both are optional, but without them we can’t check the warranty’s time and mileage limits.
+          Both fields are optional. Enter them to check time and mileage limits.
         </p>
 
         {error && (
@@ -388,6 +388,7 @@ function NewDefectModal({
             type="button"
             disabled={submitting}
             onClick={submit}
+            className="action"
             style={{
               display: "flex", alignItems: "center", gap: 6, padding: "8px 16px", fontSize: 13,
               background: COLORS.accent, border: "none", borderRadius: 6, color: "var(--accent-fg)",
@@ -440,7 +441,6 @@ export default function DefectsPage() {
     <div className="defects">
       <BandHeader
         title="Defect reports"
-        subtitle="Check a reported problem against a certified warranty."
         count={loading || error ? undefined : defects.length}
         action={!loading && !error && (
           <SkyButton onClick={() => setShowModal(true)}>
@@ -448,12 +448,12 @@ export default function DefectsPage() {
           </SkyButton>
         )}
       />
-      {!loading && !error && defects.length > 0 && <div className="report-filters" role="group" aria-label="Filter by decision">
+      {!loading && !error && defects.length > 0 && <div className="card report-filters" role="group" aria-label="Filter by decision">
         {(Object.keys(verdicts) as CoverageDecision[]).map(key => {
-          const { label, color, Icon } = verdicts[key];
-          return <button className="card" key={key} aria-pressed={filter === key} onClick={() => setFilter(filter === key ? null : key)}>
-            <Icon style={{ color }} aria-hidden />
-            <span><strong className="tnum">{defects.filter(d => verdictKey(d.primaryDecision) === key).length}</strong>{label}</span>
+          const { label, color } = verdicts[key];
+          return <button key={key} aria-pressed={filter === key} onClick={() => setFilter(filter === key ? null : key)}>
+            <strong className="tnum">{defects.filter(d => verdictKey(d.primaryDecision) === key).length}</strong>
+            <span><i aria-hidden className="status-point" style={{ color }} />{label}</span>
           </button>;
         })}
       </div>}
@@ -471,7 +471,7 @@ export default function DefectsPage() {
             <button type="button" onClick={() => { setFilter(null); setSearch(""); }} disabled={!filter && !search}>
               {filter || search ? "Clear filters" : "All reports"}
             </button>
-            <span className="tnum" aria-live="polite">{matches.length} of {defects.length}</span>
+            <span className="tnum" aria-live="polite">{(filter || search) && `${matches.length} of ${defects.length}`}</span>
             <label className="file-search">
               <Search size={16} />
               <input type="search" aria-label="Find a report" placeholder="Find a report" value={search} onChange={e => setSearch(e.target.value)} />
@@ -479,14 +479,12 @@ export default function DefectsPage() {
           </div>
           {!matches.length && <p className="p-8 text-center">No matching reports</p>}
           {matches.map(d => {
-            const { Icon, color } = verdicts[verdictKey(d.primaryDecision)];
             const vehicle = [d.year, d.make, d.model].filter(Boolean).join(" ") || "Unknown vehicle";
             return <Link className="report-row" href={"/defects/" + d.id} key={d.id}>
-              <Icon style={{ color }} aria-hidden />
               <div><strong>{d.reportedDefect}</strong>
-                <small>{[vehicle, d.warrantyType?.replace(/_/g, " "), d.primaryComponent, d.primaryCoverageId].filter(Boolean).join(" · ")}</small>
+                <small>{[vehicle, d.warrantyType?.replace(/_/g, " ").replace(/^./, c => c.toUpperCase()), d.primaryComponent, d.primaryCoverageId].filter(Boolean).join(" · ")}</small>
               </div>
-              {d.createdAt && <time dateTime={d.createdAt}>{new Date(d.createdAt).toLocaleDateString()}</time>}
+              {d.createdAt && <time dateTime={d.createdAt}>{new Date(d.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</time>}
               <DecisionBadge value={d.primaryDecision} />
               <ChevronRight size={16} aria-hidden />
             </Link>;

@@ -40,12 +40,10 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
 
   const labelStyle = {
     display: "block" as const,
-    fontSize: 12,
-    fontWeight: 600,
-    color: "var(--text-muted)",
+    fontSize: 13,
+    fontWeight: 500,
+    color: "var(--text-secondary)",
     marginBottom: 6,
-    textTransform: "uppercase" as const,
-    letterSpacing: "0.04em"
   };
 
   const save = async () => {
@@ -74,14 +72,14 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
     { label: "Make", value: make, setter: setMake, placeholder: "e.g. Freightliner" },
     { label: "Model", value: model, setter: setModel, placeholder: "e.g. Cascadia" },
     { label: "Year", value: year, setter: setYear, placeholder: "e.g. 2023" },
-    { label: "Warranty Type", value: warrantyType, setter: setWarrantyType, placeholder: "e.g. Powertrain" },
+    { label: "Warranty type", value: warrantyType, setter: setWarrantyType, placeholder: "e.g. Powertrain" },
     { label: "Country", value: country, setter: setCountry, placeholder: "e.g. USA" }
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="grid gap-3 sm:grid-cols-2">
       {fields.map((f) => (
-        <div key={f.label}>
+        <div key={f.label} className="min-w-0">
           <label htmlFor={f.label.replace(/ /g,"-")} style={labelStyle}>{f.label}</label>
           {readOnly ? (
             <p style={{ fontSize: 14, color: "var(--text-primary)", fontWeight: 500, padding: "4px 0" }}>
@@ -107,26 +105,15 @@ export default function MetadataEditor({ document, readOnly = false }: MetadataE
       ))}
 
       {!readOnly && (
-        <div style={{ marginTop: 4 }}>
+        <div className="col-span-full flex flex-wrap items-center justify-end gap-3">
           {error && <p role="alert" style={{ fontSize: 13, color: "var(--state-failed)", marginBottom: 8 }}>{error}</p>}
-          {saved && <p style={{ fontSize: 13, color: "var(--state-done)", marginBottom: 8 }}>✓ Changes saved</p>}
+          {saved && <p style={{ fontSize: 13, color: "var(--state-done)", marginBottom: 8 }}>Changes saved</p>}
           <button
             onClick={save}
             disabled={saving}
-            style={{
-              width: "100%",
-              padding: "10px",
-              backgroundColor: saving ? "var(--bg-raised)" : "var(--accent)",
-              color: saving ? "var(--text-muted)" : "var(--accent-fg)",
-              border: "none",
-              borderRadius: 8,
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: saving ? "not-allowed" : "pointer",
-              transition: "background-color 0.15s ease"
-            }}
+            className="rounded-md border border-[var(--border-strong)] px-4 py-2 text-sm font-medium hover:bg-[var(--bg-raised)]"
           >
-            {saving ? "Saving..." : "Save Changes"}
+            {saving ? "Saving…" : "Save changes"}
           </button>
         </div>
       )}

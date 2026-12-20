@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Bot, Send, Loader2, MessageSquare } from "lucide-react";
+import { Send, Loader2 } from "lucide-react";
 import AnswerMarkdown from "@/components/chat/AnswerMarkdown";
 import ClauseResultsCard from "@/components/chat/ClauseResultsCard";
 import { sendDefectMessage } from "@/lib/api";
@@ -72,7 +72,7 @@ export default function DefectThread({
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
-          padding: "18px clamp(10px, 1.4vw, 22px)",
+          padding: "18px clamp(14px, 1.4vw, 22px)",
           display: "flex",
           flexDirection: "column",
           gap: 18,
@@ -87,12 +87,11 @@ export default function DefectThread({
               color: "var(--text-muted)",
             }}
           >
-            <MessageSquare size={38} style={{ opacity: 0.45, marginBottom: 12 }} />
             <div style={{ fontSize: 15, fontWeight: 650, color: "var(--text-primary)", marginBottom: 6 }}>
               No discussion yet
             </div>
             <div style={{ fontSize: 13, lineHeight: 1.6 }}>
-              Ask why this decision was reached, what the clause actually says, or what would change it.
+              Ask which clause applies or how a limit affects this defect.
             </div>
           </div>
         )}
@@ -107,35 +106,15 @@ export default function DefectThread({
               key={msg.id || i}
               style={{ display: "flex", gap: 12, justifyContent: isUser ? "flex-end" : "flex-start" }}
             >
-              {!isUser && (
-                <div
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 8,
-                    flexShrink: 0,
-                    background: "var(--accent)",
-                    color: "var(--accent-fg)",
-                    display: "grid",
-                    placeItems: "center",
-                  }}
-                >
-                  <Bot size={15} />
-                </div>
-              )}
-
               <div
                 style={{
-                  maxWidth: isUser ? "78%" : "90%", minWidth: 0, overflowWrap: "anywhere",
-                  background: isUser ? "var(--accent)" : "var(--bg-surface)",
-                  border: isUser ? "none" : "1px solid var(--border)",
-                  borderRadius: isUser ? "12px 12px 4px 12px" : "12px 12px 12px 4px",
-                  padding: isUser ? "10px 14px" : "14px 16px",
+                  maxWidth: isUser ? "78%" : "100%", minWidth: 0, overflowWrap: "anywhere",
+                  background: isUser ? "var(--bg-hover)" : "transparent",
+                  borderRadius: "12px 12px 4px 12px",
+                  padding: isUser ? "10px 14px" : 0,
                   fontSize: 13.5,
                   lineHeight: 1.6,
-                  // Follows the bubble it sits on — near-black on amber,
-                  // secondary ink on the dark surface.
-                  color: isUser ? "var(--accent-fg)" : "var(--text-secondary)",
+                  color: isUser ? "var(--text-primary)" : "var(--text-secondary)",
                 }}
               >
                 {isUser ? (
@@ -151,45 +130,9 @@ export default function DefectThread({
         })}
 
         {sending && (
-          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            <div
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 8,
-                background: "var(--accent)",
-                color: "var(--accent-fg)",
-                display: "grid",
-                placeItems: "center",
-              }}
-            >
-              <Bot size={15} />
-            </div>
-            <div
-              style={{
-                background: "var(--bg-surface)",
-                border: "1px solid var(--border)",
-                borderRadius: "12px 12px 12px 4px",
-                padding: "12px 16px",
-                display: "flex",
-                gap: 5,
-              }}
-            >
-              {[0, 1, 2].map((d) => (
-                <span
-                  key={d}
-                  className="animate-breathe"
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: "50%",
-                    background: "var(--accent)",
-                    animationDelay: `${d * 0.18}s`,
-                  }}
-                />
-              ))}
-            </div>
-          </div>
+          <p role="status" className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+            <Loader2 size={15} className="animate-spin" /> Checking the warranty…
+          </p>
         )}
 
       </div>
@@ -259,13 +202,7 @@ export default function DefectThread({
             {sending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
           </button>
         </div>
-        <div
-          className="mono"
-          style={{ marginTop: 8, fontSize: 10.5, color: "var(--text-muted)", display: "flex", gap: 12 }}
-        >
-          <span>Enter to send · Shift + Enter for a new line</span>
-          <span style={{ marginLeft: "auto" }}>Answers cite the clause they came from</span>
-        </div>
+        <p className="mt-2 hidden text-xs text-[var(--text-muted)] sm:block">Enter to send · Shift + Enter for a new line</p>
       </div>
     </div>
   );

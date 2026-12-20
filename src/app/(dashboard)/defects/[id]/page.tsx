@@ -12,6 +12,14 @@ import { decision } from "@/components/defect/Decision";
 import MonoChip from "@/components/ui/MonoChip";
 import "../defects.css";
 
+function reportDate(value?: string | null) {
+  if (!value) return;
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(dateOnly ? value + "T00:00:00" : value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
 function Verdict({ defect }: { defect: Defect }) {
 
   const { user } = useAuth();
@@ -26,7 +34,6 @@ function Verdict({ defect }: { defect: Defect }) {
   return <>
     <section className="card verdict" key={label} aria-label="Warranty decision" style={{ color }}>
       <div>
-        <div className="eyebrow">Warranty decision</div>
         <div className="stamp" role="status"><Icon aria-hidden /><h1>{label}</h1></div>
         <h2>{defect.reportedDefect}</h2>
         {typeof score === "number" && <p>Confidence {Math.round(score * 100)}%</p>}
@@ -44,7 +51,7 @@ function Verdict({ defect }: { defect: Defect }) {
           {clause?.page_number != null && <MonoChip>Page {clause.page_number}</MonoChip>}
           {limits?.duration_months != null && <MonoChip>{limits.duration_months} months</MonoChip>}
           {limits?.warranty_mileage_limit != null && <MonoChip>Mileage limit {limits.warranty_mileage_limit.toLocaleString()}</MonoChip>}
-          {limits?.warranty_expiration_date && <MonoChip>Expires {limits.warranty_expiration_date}</MonoChip>}
+          {limits?.warranty_expiration_date && <MonoChip>Expires {reportDate(limits.warranty_expiration_date)}</MonoChip>}
         </div>
         {(user?.role === "admin" || user?.role === "reviewer") && defect.documentId &&
           <Link href={"/documents/" + defect.documentId}>Open warranty →</Link>}
@@ -54,10 +61,10 @@ function Verdict({ defect }: { defect: Defect }) {
     <section className="card vehicle">
       <h2><Truck size={18} />{[defect.make, defect.model, defect.year].filter(Boolean).join(" ") || "Unknown vehicle"}</h2>
       <dl>{[
-        ["Warranty type", defect.warrantyType?.replace(/_/g, " ")],
-        ["Purchase date", defect.purchaseDate],
+        ["Warranty type", defect.warrantyType?.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())],
+        ["Purchase date", reportDate(defect.purchaseDate)],
         ["Current mileage", defect.currentMileage?.toLocaleString()],
-        ["Reported", defect.createdAt && new Date(defect.createdAt).toLocaleDateString()],
+        ["Reported", reportDate(defect.createdAt)],
       ].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value || "Not recorded"}</dd></div>)}</dl>
     </section>
   </>;

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileText, Clock } from "lucide-react";
+import { FileText } from "lucide-react";
 import api from "../../../lib/api";
 import DropZone from "../../../components/upload/DropZone";
 import DocumentStatusBadge, { documentStatus } from "@/components/DocumentStatusBadge";
@@ -36,7 +36,7 @@ export default function UploadPage() {
   const [id, setId] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [recent, setRecent] = useState<DocumentItem[]>([]);
+  const [recent, setRecent] = useState<(DocumentItem & { fileSize?: number })[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -54,143 +54,126 @@ export default function UploadPage() {
     <div>
       <BandHeader
         title="Upload warranty"
-        subtitle="Drop a warranty PDF. A reviewer checks every upload before it can be used for defects."
+        subtitle="A warranty must be certified before drivers can use it to report a defect."
       />
 
-      <div style={{ maxWidth: 1040, margin: "0 auto", padding: "24px var(--gutter)" }}>
-
-      <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_270px] mb-5">
-        <DropZone onDocument={setId} />
-        <UploadTips />
-      </div>
-      <HowItWorks id={id} />
-
-      {/* Recent Uploads */}
-      <div
-        className="card"
-        style={{ marginTop: 28, padding: 0, overflow: "hidden" }}
-      >
-        <div
-          style={{
-            padding: "16px 20px",
-            borderBottom: "1px solid var(--border)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <h3
-            style={{
-              fontSize: 14,
-              fontWeight: 600,
-              color: "var(--text-primary)",
-              margin: 0,
-            }}
-          >
-            Recent Uploads
-          </h3>
-          <Link
-            href="/documents"
-            style={{
-              fontSize: 12,
-              color: "var(--accent)",
-              fontWeight: 500,
-            }}
-          >
-            View all →
-          </Link>
+      <div className="upload-content">
+        <div className="upload-entry">
+          <DropZone onDocument={setId} />
+          <UploadTips />
         </div>
+        <HowItWorks id={id} />
 
-        {loading ? <p role="status" className="p-4 animate-breathe">Loading uploads…</p> : error ? <p role="alert" className="notice">{error}</p> : recent.length === 0 ? (
+        {/* Recent Uploads */}
+        <div
+          className="card"
+          style={{ overflow: "hidden" }}
+        >
           <div
             style={{
-              padding: "32px 20px",
-              textAlign: "center",
-              color: "var(--text-muted)",
-              fontSize: 13,
+              padding: "16px 20px",
+              borderBottom: "1px solid var(--border)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
             }}
           >
-            No uploads yet. Drop a PDF above to get started.
-          </div>
-        ) : (
-          recent.map((doc, i) => (
-            <button
-              key={doc.id}
-              type="button"
-              onClick={() => router.push(`/documents/${doc.id}`)}
-              className="card-hover"
+            <h3
               style={{
-                display: "flex",
-                alignItems: "center",
-                width: "100%",
-                padding: "12px 20px",
-                background: "none",
-                border: "none",
-                borderBottom: i < recent.length - 1 ? "1px solid var(--border)" : "none",
-                cursor: "pointer",
-                textAlign: "left",
-                gap: 12,
-                transition: "background 150ms ease",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "var(--bg-hover)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "transparent";
+                fontSize: 16,
+                fontWeight: 600,
+                color: "var(--text-primary)",
+                margin: 0,
               }}
             >
-              <div
+              Recent uploads
+            </h3>
+            <Link
+              href="/documents"
+              style={{
+                fontSize: 12,
+                color: "var(--text-secondary)",
+                fontWeight: 500,
+              }}
+            >
+              View all →
+            </Link>
+          </div>
+
+          {loading ? <p role="status" className="p-4 animate-breathe">Loading uploads…</p> : error ? <p role="alert" className="notice">{error}</p> : recent.length === 0 ? (
+            <div
+              style={{
+                padding: "32px 20px",
+                textAlign: "center",
+                color: "var(--text-muted)",
+                fontSize: 13,
+              }}
+            >
+              No uploads yet.
+            </div>
+          ) : (
+            recent.map((doc, i) => (
+              <button
+                key={doc.id}
+                type="button"
+                onClick={() => router.push(`/documents/${doc.id}`)}
+                className="card-hover"
                 style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: "var(--r-sm)",
-                  background: "var(--accent-soft)",
                   display: "flex",
                   alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
+                  width: "100%",
+                  padding: "12px 20px",
+                  background: "none",
+                  border: "none",
+                  borderBottom: i < recent.length - 1 ? "1px solid var(--border)" : "none",
+                  cursor: "pointer",
+                  textAlign: "left",
+                  gap: 12,
+                  transition: "background 150ms ease",
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = "var(--bg-hover)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = "transparent";
                 }}
               >
-                <FileText size={16} style={{ color: "var(--accent)" }} />
-              </div>
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 500,
-                    color: "var(--text-primary)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {doc.originalFilename}
+                <FileText size={19} aria-hidden className="shrink-0 text-[var(--text-muted)]" />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 500,
+                      color: "var(--text-primary)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {doc.originalFilename}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      color: "var(--text-muted)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      marginTop: 2,
+                    }}
+                  >
+                    {!!doc.fileSize && <span>{formatSize(doc.fileSize)} ·</span>}
+                    <span>{relativeDate(doc.uploadedAt)}</span>
+                  </div>
                 </div>
-                <div
-                  style={{
-                    fontSize: 11,
-                    color: "var(--text-muted)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    marginTop: 2,
-                  }}
-                >
-                  <span>{formatSize((doc as any).fileSize)}</span>
-                  <span>·</span>
-                  <Clock size={10} />
-                  <span>{relativeDate(doc.uploadedAt)}</span>
-                </div>
-              </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <DocumentStatusBadge status={documentStatus(doc)} />
-              </div>
-            </button>
-          ))
-        )}
-      </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <DocumentStatusBadge status={documentStatus(doc)} />
+                </div>
+              </button>
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

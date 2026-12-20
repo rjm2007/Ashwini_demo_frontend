@@ -2,9 +2,10 @@
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 19px;
   max-width: 1780px; margin: auto; padding: clamp(23px,2vw,38px) var(--gutter) 48px;
 }
+.dash-overview { overflow: hidden; }
 .crossing-hero {
-  position: relative; isolation: isolate; overflow: hidden; min-height: clamp(230px,18vw,326px);
-  border: 1px solid var(--border); border-radius: 19px; padding: clamp(24px,2.2vw,42px);
+  position: relative; isolation: isolate; overflow: hidden; min-height: clamp(218px,17vw,310px);
+  padding: clamp(24px,2.2vw,42px);
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
 }
 .crossing-hero .crossing::after {
@@ -12,36 +13,35 @@
 }
 .crossing-hero .scenic-control { top: 16px; right: 16px; }
 .crossing-hero .scenic-control button { width: 34px; height: 34px; }
-.crossing-hero h1 { font-size: clamp(36px,3.86vw,72px); font-weight: 625; line-height: 1.1; letter-spacing: -.067em; margin: 12px 0 5px; }
-.crossing-hero h1 em { font-weight: 570; }
+.crossing-hero h1 { font-size: clamp(32px,2.92vw,52px); font-weight: 610; line-height: 1.14; letter-spacing: -.044em; margin: 7px 0 5px; }
+.crossing-hero time { font-size: 13px; color: #d5dfee; }
 .crossing-hero p { color: #f5eee6; }
 .dash-actions { margin-top: 23px; display: flex; gap: 10px; }
 .dash-actions .action + .action { color: #fffaf5; background: #0b111d78; border: 1px solid #ffffff50; }
 .dash-actions .action + .action:hover { background: var(--bg-raised); }
-.dash-stats, .dash-pair { display: grid; gap: 18px; grid-template-columns: repeat(4,minmax(0,1fr)); }
-.dash-pair { grid-template-columns: minmax(0,1.55fr) minmax(320px,1fr); }
+.dash-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); border-top: 1px solid var(--border); }
+.dash-stat + .dash-stat { border-left: 1px solid var(--border); }
+.dash-pair { display: grid; gap: 18px; grid-template-columns: minmax(0,1.55fr) minmax(320px,1fr); }
 .dash-list { overflow: hidden; }
 .dashboard h2, .dashboard h2 a, .dash-row, .dash-value, .dash-chart, .legend > div { display: flex; align-items: center; gap: 10px; }
-.dashboard h2 { font-size: 17px; font-weight: 620; letter-spacing: -.04em; }
-.dashboard h2 a { color: var(--accent); font-size: 13px; font-weight: 550; margin-left: auto; letter-spacing: -.02em; gap: 5px; }
-.dashboard h2 svg { width: 17px; height: 17px; flex: none; }
+.dashboard h2 { font-size: 16px; font-weight: 600; letter-spacing: -.026em; }
+.dashboard h2 a { color: var(--text-secondary); font-size: 12px; font-weight: 500; margin-left: auto; letter-spacing: -.02em; gap: 5px; }
+.dashboard h2 a:hover { color: var(--accent-hover); }
+.dashboard h2 svg { width: 14px; height: 14px; flex: none; }
 .dashboard small { display: block; color: var(--text-muted); font-size: 12px; }
-.dash-stat { display: grid; gap: 7px; padding: 18px; transition: transform .22s var(--ease-out); }
+.dash-stat { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 16px clamp(18px,2.2vw,42px); }
 .dash-stat h2 { font-size: 13px; font-weight: 520; letter-spacing: -.016em; color: var(--text-secondary); gap: 8px; }
-.dash-stat h2 svg { color: var(--text-muted); }
-.dash-stat h2 > svg:last-child { margin-left: auto; width: 15px; }
-.dash-stat strong { display: block; font-size: 30px; font-weight: 615; letter-spacing: -.055em; line-height: 1.25; margin-top: 3px; }
+.dash-stat strong { display: block; font-size: 26px; font-weight: 600; letter-spacing: -.035em; line-height: 1.25; margin-top: 3px; }
 .dash-value { justify-content: space-between; }
 .dash-value svg { width: 38%; color: var(--accent); }
 .dash-value small { display: none; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  a.dash-stat:hover { transform: translateY(-3px); border-color: var(--border-strong); }
-}
+a.dash-stat:hover { background: var(--bg-selected); }
+a.dash-stat:focus-visible { outline-offset: -3px; }
 .dash-list h2 { padding: 17px 21px; border-bottom: 1px solid var(--border); }
-.dash-row { gap: 14px; padding: 14px 20px; min-height: 68px; font-size: 13.5px; }
+.dash-row { gap: 14px; padding: 12px 20px; min-height: 62px; font-size: 13.5px; }
 .dash-row + .dash-row { border-top: 1px solid var(--border); }
 a.dash-row:hover { background: var(--bg-selected); }
-.dash-row > svg { width: 37px; height: 37px; padding: 9px; border-radius: 10px; color: var(--accent-hover); background: color-mix(in srgb, currentColor 10%, transparent); flex: none; }
+.dash-row > svg { width: 19px; height: 19px; color: var(--text-muted); flex: none; }
 .dash-row > div { min-width: 0; flex: 1; }
 .dash-row b, .dash-row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
 .dash-row small { margin-top: 3px; font-weight: 450; }
@@ -62,29 +62,29 @@ a.dash-row:hover { background: var(--bg-selected); }
 .dash-cost small { text-align: center; }
 @media (max-width: 1230px) {
   .dash-stat { padding: 14px; }
-  .dash-stat h2 > svg:last-child { display: none; }
-  .dash-stats, .dash-pair { gap: 14px; }
+  .dash-pair { gap: 14px; }
   .dash-chart { padding: 16px; gap: 14px; }
 }
 @media (max-width: 900px) {
-  .dash-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-stats:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-stats:has(> :nth-child(4)) .dash-stat:nth-child(3) { border-left: none; }
+  .dash-stats:has(> :nth-child(4)) .dash-stat:nth-child(n+3) { border-top: 1px solid var(--border); }
   .dash-pair { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
   .dashboard { gap: 14px; padding-top: 18px; }
   .crossing-hero { height: 292px; justify-content: flex-start; padding: 22px 18px; }
   .crossing-hero .crossing::after { background: linear-gradient(#0b1428da, transparent 61%, #0b122263 82%, #080f1c); }
-  .crossing-hero .kicker { font-size: 10px; }
-  .crossing-hero h1 { font-size: clamp(30px,9vw,44px); }
+  .crossing-hero time { font-size: 12px; }
+  .crossing-hero h1 { font-size: clamp(24px,6.5vw,36px); }
   .crossing-hero p { font-size: 13px; }
   .dash-actions { margin-top: auto; gap: 7px; }
   .dash-actions .action { font-size: 12px; padding: 8px 10px; }
   .dash-stat { padding: 13px 11px; gap: 4px; }
-  .dash-stats { gap: 10px; }
+  .dash-stat { overflow-wrap: anywhere; }
   .dash-stat strong { font-size: 24px; }
   .dash-stat small { font-size: 11px; }
-  .dash-stat h2 { font-size: 12px; }
-  .dash-stat h2 svg { width: 14px; }
+  .dash-stat h2 { font-size: 12px; min-height: 3em; align-items: start; }
   .dash-row { gap: 10px; padding: 14px; }
   .dash-row b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .dash-row .status-chip { font-size: 11px; }

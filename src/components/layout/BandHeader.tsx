@@ -7,7 +7,7 @@ export default function BandHeader({ title, subtitle, stats = [], action, count 
 }) {
   return <header className="page-heading">
     <div>
-      <h1><strong>{title}<span aria-hidden="true" className="title-period">.</span></strong>{count != null && <span className="queue-count tnum">{count}</span>}</h1>
+      <h1>{title}{count != null && <span className="queue-count tnum">{count}</span>}</h1>
       {subtitle && <p>{subtitle}</p>}
     </div>
     {!!stats.length && <dl>{stats.map(s => <div key={s.label}>

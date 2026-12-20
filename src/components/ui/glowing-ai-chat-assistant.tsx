@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Bot, Send, X } from "lucide-react";
+import { MessageSquare, Send, X } from "lucide-react";
 
 interface FloatingAiAssistantProps {
   triggerRef?: React.RefObject<HTMLButtonElement>;
@@ -33,13 +33,13 @@ export function FloatingAiAssistant({ triggerRef, messages, onOpen, onSendMessag
   return <>
     <button ref={triggerRef} className="action analyst-trigger" aria-label="Ask about this warranty" aria-haspopup="dialog"
       onClick={() => { onOpen(); dialog.current?.show(); dialog.current?.querySelector("textarea")?.focus(); }}>
-      <Bot size={20} />Ask Fixyee
+      <MessageSquare size={20} />Ask Fixyee
     </button>
     <dialog ref={dialog} className="analyst" aria-label={headerLabel}
       onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
       <div className="analyst-panel">
         <header>
-          <Bot className="text-[var(--accent)] shrink-0" />
+          <MessageSquare className="text-[var(--accent)] shrink-0" />
           <div className="min-w-0 flex-1"><h2 className="font-semibold">{headerLabel}</h2>
             <p className="text-xs truncate text-[var(--text-muted)]">{modelBadge}</p>
           </div>

@@ -100,7 +100,7 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
     }
   };
 
-  const zoneHeight = zoneState === "selected" || zoneState === "uploading" ? 96 : 254;
+  const zoneHeight = zoneState === "selected" || zoneState === "uploading" ? 96 : 210;
   const isDisabled = zoneState === "uploading";
 
   return (
@@ -119,8 +119,8 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
         style={{
           height: zoneHeight,
           borderRadius: "var(--r-lg)",
-          border: `2px dashed ${zoneState === "error" || zoneState === "duplicate" ? "var(--state-failed)" : dragHover ? "var(--accent)" : "var(--border-accent)"}`,
-          background: dragHover ? "var(--accent-soft)" : "radial-gradient(ellipse at 50% 0%, var(--accent-soft), transparent 76%), var(--bg-surface)",
+          border: `1.5px dashed ${zoneState === "error" || zoneState === "duplicate" ? "var(--state-failed)" : dragHover ? "var(--accent)" : "var(--border-field)"}`,
+          background: dragHover ? "var(--accent-soft)" : "var(--bg-surface)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -143,24 +143,16 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
 
         {zoneState === "idle" || zoneState === "error" || zoneState === "duplicate" ? (
           <>
-            <UploadCloud size={42} strokeWidth={1.6} className="mb-4 text-[var(--accent)]" />
-            <p style={{ fontSize: 14, color: "var(--text-secondary)", margin: 0 }}>Drop a warranty PDF here</p>
-            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "8px 0" }}>or</p>
+            <UploadCloud size={30} strokeWidth={1.5} className="mb-3 text-[var(--text-secondary)]" />
+            <p style={{ fontSize: 16, fontWeight: 560, margin: 0 }}>Drop a warranty PDF here</p>
+            <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "4px 0 16px" }}>PDF only · Up to 50 MB</p>
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 inputRef.current?.click();
               }}
-              style={{
-                fontSize: 13,
-                color: "var(--accent)",
-                border: "1px solid var(--accent)",
-                borderRadius: 6,
-                background: "transparent",
-                padding: "6px 14px",
-                cursor: "pointer"
-              }}
+              className="action"
             >
               Browse files
             </button>

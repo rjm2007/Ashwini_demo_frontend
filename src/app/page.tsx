@@ -35,13 +35,11 @@ export default function LoginPage() {
       <PacificCrossing login />
       <Brand />
       <div className="login-copy">
-        <div className="kicker">Truck warranty assistant</div>
+        <div className="kicker">Truck warranties</div>
         <h1>Know what’s <em>covered<span className="title-period">.</span></em></h1>
       </div>
       <section className="sign-in glass" aria-labelledby="login-title">
-        <div className="eyebrow">Fixyee Warranty</div>
-        <h2 id="login-title">Welcome back</h2>
-        <p>Sign in to your workspace.</p>
+        <h2 id="login-title">Sign in to Fixyee</h2>
         <form onSubmit={onSubmit}>
           <label htmlFor="email">Email address</label>
           <div className="login-field">

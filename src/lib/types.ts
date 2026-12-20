@@ -320,30 +320,6 @@ export interface VehicleAvailability {
   documents: { documentId: string; filename: string; make: string | null; model: string | null; year: number | null }[];
 }
 
-export type CallLogStatus = "in_progress" | "completed" | "failed";
-
-export interface CallLog {
-  id: string;
-  vapiCallId?: string;
-  agentKey: string;
-  agentName?: string;
-  createdBy?: string;
-  createdByEmail?: string;
-  status: CallLogStatus;
-  eventDescription?: string;
-  summary?: string;
-  recommendation?: string;
-  documentsCollected: string[];
-  documentsPending: string[];
-  transcript?: string;
-  transcriptMessagesJson: Array<{ role: string; message: string }>;
-  endedReason?: string;
-  startedAt: string;
-  endedAt?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 /** Status of one admin-managed provider credential. Never carries a usable secret. */
 export interface ApiKeyStatus {
   key: string;

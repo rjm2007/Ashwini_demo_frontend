@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUpRight, ClipboardCheck, FileText, Files, Gauge, Plus, ShieldCheck, Clock3, UploadCloud, Wallet } from "lucide-react";
+import { ArrowRight, FileText, Files, Plus, UploadCloud } from "lucide-react";
 import api, { getAnalyticsOverview, getDailyCost, getDefects } from "@/lib/api";
 import type { Defect, DocumentItem } from "@/lib/types";
 import { useAuth } from "@/hooks/useAuth";
 import { useReviewCount } from "@/components/layout/ReviewCount";
-import { DecisionBadge, decision, verdictKey } from "@/components/defect/Decision";
+import { DecisionBadge, verdictKey } from "@/components/defect/Decision";
 import DocumentStatusBadge, { documentStatus, statusColor } from "@/components/DocumentStatusBadge";
 import { type DailyCost, formatUsd } from "@/components/dashboard/DashboardCostSummary";
 import PacificCrossing from "@/components/pacific/PacificCrossing";
@@ -40,24 +40,8 @@ const daily = async (): Promise<DailyCost> => {
 };
 const trend = async (): Promise<Spend[]> => (await getAnalyticsOverview()).data.cost?.daily || [];
 
-function Counter({ value }: { value?: number }) {
-  const [shown, setShown] = useState(0);
-  useEffect(() => {
-    if (!value || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(value ?? 0);
-      return;
-    }
-    const start = performance.now();
-    let frame: number;
-    const tick = (time: number) => {
-      const progress = Math.min(1, Math.max(0, time - start) / 600);
-      setShown(Math.round(value * (1 - (1 - progress) ** 3)));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [value]);
-  return <span className="tnum">{value == null ? "—" : shown.toLocaleString()}</span>;
+function Count({ value }: { value?: number }) {
+  return <span className="tnum">{value?.toLocaleString() ?? "—"}</span>;
 }
 
 function ListState({ error, count, children }: { error?: string; count?: number; children: ReactNode }) {
@@ -105,61 +89,64 @@ export default function DashboardPage() {
     return statusColor(status) + " " + start + "% " + cursor + "%";
   });
   return <div className="dashboard">
-    <header className="crossing-hero">
-      <PacificCrossing />
-      <div className="kicker">Warranty dashboard</div>
-      <h1><Counter value={count} /> <em>{count === 1 ? "document" : "documents"}</em><span className="title-period">.</span></h1>
-      <p>{!docs.data ? "Warranty overview" : limited ? "Showing the latest " + rows.length + " uploads" :
-        <>{ready} ready for checks · {pending} pending review</>}</p>
-      <div className="dash-actions">
-        <Link href="/defects#new" className="action"><Plus size={16} />New defect</Link>
-        <Link href="/upload" className="action"><UploadCloud size={16} />Upload PDF</Link>
+    <div className="dash-overview card">
+      <header className="crossing-hero">
+        <PacificCrossing />
+        <time>{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</time>
+        <h1>{canReview ? "Warranty overview" : "My warranties"}</h1>
+        <p>
+          <Count value={count} /> {count === 1 ? "document" : "documents"}
+          {limited && <> · Showing the latest {rows.length}</>}
+        </p>
+        <div className="dash-actions">
+          <Link href="/defects#new" className="action"><Plus size={16} />New defect</Link>
+          <Link href="/upload" className="action"><UploadCloud size={16} />Upload PDF</Link>
+        </div>
+      </header>
+      <div className="dash-stats">
+        <Link href="/documents" className="dash-stat">
+          <h2>Certified warranties</h2>
+          <strong><Count value={docs.data && ready} /></strong>
+          <small>{limited ? "In the latest " + rows.length + " uploads" : "Ready to use"}</small>
+        </Link>
+        {canReview ? <Link className="dash-stat" href="/review">
+          <h2>Review queue</h2>
+          <strong><Count value={queue.count} /></strong><small>{queue.error || "Waiting for review"}</small>
+        </Link> : <Link className="dash-stat" href="/documents">
+          <h2>Pending review</h2>
+          <strong><Count value={docs.data && pending} /></strong>
+          <small>{limited ? "In the latest " + rows.length + " uploads" : "Your uploads"}</small>
+        </Link>}
+        <Link className="dash-stat" href="/defects">
+          <h2>Defect reports</h2>
+          <strong><Count value={reports.data?.length} /></strong>
+          <small>{covered == null ? "View reports" : covered + " covered"}</small>
+        </Link>
+        {user?.role === "admin" && <Link className="dash-stat" href="/analytics?report=Costs">
+          <h2>Model costs today</h2>
+          <ListState count={cost.data ? 1 : undefined} error={cost.error}>No cost data</ListState>
+          {cost.data && <>
+            <div className="dash-value"><strong className="tnum">{formatUsd(cost.data.today_usd)}</strong>
+              {!!history.data?.length && <Sparkline values={history.data.slice(-7)} />}
+            </div>
+            <small>This month · {formatUsd(cost.data.month_usd)}</small>
+          </>}
+        </Link>}
       </div>
-    </header>
-    <div className="dash-stats">
-      <Link href="/documents" className="card dash-stat">
-        <h2><ShieldCheck />Certified warranties<ArrowUpRight /></h2>
-        <strong><Counter value={docs.data && ready} /></strong>
-        <small>{limited ? "In the latest " + rows.length + " uploads" : "Ready for coverage checks"}</small>
-      </Link>
-      {canReview ? <Link className="card dash-stat" href="/review">
-        <h2><ClipboardCheck />Review queue<ArrowUpRight /></h2>
-        <strong><Counter value={queue.count} /></strong><small>{queue.error || "Pending human review"}</small>
-      </Link> : <Link className="card dash-stat" href="/documents">
-        <h2><Clock3 />Pending review<ArrowUpRight /></h2>
-        <strong><Counter value={docs.data && pending} /></strong>
-        <small>{limited ? "In the latest " + rows.length + " uploads" : "Your uploads"}</small>
-      </Link>}
-      <Link className="card dash-stat" href="/defects">
-        <h2><Gauge />Defect reports<ArrowUpRight /></h2>
-        <strong><Counter value={reports.data?.length} /></strong>
-        <small>{covered == null ? "View reports" : covered + " covered"}</small>
-      </Link>
-      {user?.role === "admin" && <section className="card dash-stat">
-        <h2><Wallet />AI cost today<Link href="/analytics" aria-label="Analytics"><ArrowUpRight /></Link></h2>
-        <ListState count={cost.data ? 1 : undefined} error={cost.error}>No cost data</ListState>
-        {cost.data && <>
-          <div className="dash-value"><strong className="tnum">{formatUsd(cost.data.today_usd)}</strong>
-            {!!history.data?.length && <Sparkline values={history.data.slice(-7)} />}
-          </div>
-          <small>This month · {formatUsd(cost.data.month_usd)}</small>
-        </>}
-      </section>}
     </div>
     <div className="dash-pair">
       <section className="card dash-list">
-        <h2>Recent defects<Link href="/defects">View all <ArrowUpRight /></Link></h2>
+        <h2>Recent defects<Link href="/defects">View all <ArrowRight /></Link></h2>
         <ListState count={reports.data?.length} error={reports.error}>No defects reported<Link href="/defects">Report a defect</Link></ListState>
         {reports.data?.slice(0, 4).map(d => {
-          const { color, Icon } = decision(d.primaryDecision);
           return <Link key={d.id} href={"/defects/" + d.id} className="dash-row">
-            <Icon style={{ color }} /><div><b>{d.reportedDefect}</b><small>{[d.year,d.make,d.model].filter(Boolean).join(" ") || "Vehicle not recorded"}</small></div>
+            <div><b>{d.reportedDefect}</b><small>{[d.year,d.make,d.model].filter(Boolean).join(" ") || "Vehicle not recorded"}</small></div>
             <DecisionBadge value={d.primaryDecision} />
           </Link>;
         })}
       </section>
       <section className="card dash-list">
-        <h2>Document status<Link href="/documents">View all <ArrowUpRight /></Link></h2>
+        <h2>Document status<Link href="/documents">View all <ArrowRight /></Link></h2>
         <ListState count={docs.data?.data.length} error={docs.error}>No uploads yet</ListState>
         {rows.length > 0 && <div className="dash-chart">
           <div className="status-chart" style={{ background: "conic-gradient(" + segments.join(",") + ")" }}>
@@ -174,10 +161,10 @@ export default function DashboardPage() {
       </section>
     </div>
     <section className="card dash-list">
-      <h2>Recent documents<Link href="/documents">View all <ArrowUpRight /></Link></h2>
+      <h2>Recent documents<Link href="/documents">View all <ArrowRight /></Link></h2>
       <ListState count={docs.data?.data.length} error={docs.error}><Files />No documents yet<Link href="/upload">Upload a warranty</Link></ListState>
       {rows.slice(0, 5).map(d => <Link key={d.id} href={"/documents/" + d.id} className="dash-row">
-        <FileText /><div><b>{d.originalFilename}</b><small>{d.coverageCount ?? 0} coverage components</small></div>
+        <FileText /><div><b>{d.originalFilename}</b><small>{d.coverageCount ?? 0} coverage {d.coverageCount === 1 ? "component" : "components"}</small></div>
         <DocumentStatusBadge status={documentStatus(d)} />
       </Link>)}
     </section>
@@ -185,7 +172,7 @@ export default function DashboardPage() {
       <summary>Cost by stage</summary>
       <div className="dash-row">Average per query<b>{formatUsd(cost.data.avg_per_query_usd)}</b></div>
       {history.error && <div className="notice" role="alert">{history.error}</div>}
-      {!!history.data?.length && <><Sparkline values={history.data} /><small>Daily cost · last {history.data.length} days</small></>}
+      {!!history.data?.length && <><Sparkline values={history.data} /><small>Daily cost · last {history.data.length} {history.data.length === 1 ? "day" : "days"}</small></>}
       {stages.map(([key, usd]) => <div className="dash-row" key={key}>{key.replace(/_/g," ")}<b>{formatUsd(usd)}</b></div>)}
     </details>}
   </div>;

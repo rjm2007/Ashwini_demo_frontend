@@ -8,7 +8,6 @@ import AnswerMarkdown from "@/components/chat/AnswerMarkdown";
 import ClauseResultsCard from "@/components/chat/ClauseResultsCard";
 import DecisionCard from "@/components/chat/DecisionCard";
 import SourcesPanel from "@/components/chat/SourcesPanel";
-import { Bot } from "lucide-react";
 import type { ChatMessageItem, QueryContext, DocumentDetail } from "@/lib/types";
 
 function TypingDots() {
@@ -140,7 +139,7 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
   return (
     <FloatingAiAssistant
       triggerRef={triggerRef}
-      headerLabel="AI Warranty Analyst"
+      headerLabel="Ask Fixyee"
       modelBadge={filename || "Document"}
       onOpen={() => setOpened(true)}
       onSendMessage={onSend}
@@ -161,14 +160,14 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
                 cursor: "pointer",
               }}
             >
-              Reset Chat
+              New conversation
             </button>
           </div>
 
           {!chatError && !sessionId && <p role="status">Loading chat…</p>}
           {sessionId && messages.length === 0 && (
             <p style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-              Ask anything about this warranty document — coverages, limits, exclusions, components.
+              Ask about a part, exclusion or mileage limit in this warranty.
             </p>
           )}
 
@@ -182,15 +181,14 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
               <div key={msg.id || i} style={{ display: "flex", justifyContent: isUser ? "flex-end" : "flex-start" }}>
                 <div
                   style={{
-                    maxWidth: "90%",
-                    background: isUser ? "var(--accent)" : "var(--bg-surface)",
-                    border: isUser ? "none" : "1px solid var(--border)",
+                    maxWidth: isUser ? "90%" : "100%", minWidth: 0,
+                    background: isUser ? "var(--bg-hover)" : "transparent",
+                    border: "none",
                     borderRadius: isUser ? "12px 12px 4px 12px" : "12px 12px 12px 4px",
-                    padding: isUser ? "10px 14px" : 16,
+                    padding: isUser ? "10px 14px" : 0,
                     fontSize: 13.5,
                     lineHeight: 1.6,
-                    // See DefectFloatingChat: the colour must follow the bubble.
-                    color: isUser ? "var(--accent-fg)" : "var(--text-secondary)",
+                    color: isUser ? "var(--text-primary)" : "var(--text-secondary)",
                   }}
                 >
                   {isUser ? (
@@ -217,7 +215,6 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
           {chatError && <div className="notice" role="alert">{chatError}</div>}
           {sending && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, alignSelf: "flex-start" }}>
-              <Bot size={16} color="var(--accent)" />
               <div style={{ background: "var(--bg-panel)", padding: "8px 12px", borderRadius: 12 }}>
                 <TypingDots />
               </div>

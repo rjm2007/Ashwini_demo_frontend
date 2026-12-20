@@ -1,8 +1,9 @@
 'use client';
 
 const TYPE_MAP: Record<string, { label: string; bg: string; color: string }> = {
-  warranty_certificate: { label: 'Warranty Certificate', bg: 'var(--neu-bg)', color: 'var(--text-secondary)' },
-  coverage_code_table: { label: 'Coverage Codes', bg: 'var(--neu-bg)', color: 'var(--text-secondary)' },
+  warranty: { label: 'Warranty', bg: 'var(--neu-bg)', color: 'var(--text-secondary)' },
+  warranty_certificate: { label: 'Warranty certificate', bg: 'var(--neu-bg)', color: 'var(--text-secondary)' },
+  coverage_code_table: { label: 'Coverage codes', bg: 'var(--neu-bg)', color: 'var(--text-secondary)' },
   repair_invoice: { label: 'Invoice', bg: 'var(--neu-bg)', color: 'var(--cat-terms)' },
   generic_document: { label: 'Document', bg: 'var(--bg-raised)', color: 'var(--text-muted)' },
 };

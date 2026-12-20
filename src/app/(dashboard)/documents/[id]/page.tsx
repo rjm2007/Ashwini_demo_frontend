@@ -156,7 +156,7 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
           <ChevronLeft size={20} />
         </button>
 
-        <FileText size={20} style={{ color: "var(--accent)", flexShrink: 0 }} />
+        <FileText size={20} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
 
         <span
           title={doc.originalFilename}
@@ -175,7 +175,7 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
         </span>
 
         {doc.documentType ? <TypePill type={doc.documentType} /> : null}
-        <DocumentStatusBadge status={documentStatus(doc)} />
+        {!coverageReady && <DocumentStatusBadge status={documentStatus(doc)} />}
 
         <div style={{ flex: 1 }} />
 
@@ -198,9 +198,7 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
               fontSize: 12,
               fontWeight: 500,
               color: "var(--state-done)",
-              background: "var(--success-bg)",
-              borderRadius: "var(--r-pill)",
-              padding: "5px 14px",
+              paddingBlock: 4,
             }}
           >
             <ShieldCheck size={14} />

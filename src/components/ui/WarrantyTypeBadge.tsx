@@ -8,10 +8,10 @@ export default function WarrantyTypeBadge({ warrantyType }: { warrantyType?: str
           : "Standard — the baseline warranty for this Make/Model/Year."
       }
       style={{
-        fontSize: 11,
-        fontWeight: 700,
+        fontSize: 12,
+        fontWeight: 520,
         padding: "2px 10px",
-        borderRadius: 999,
+        borderRadius: "var(--r-sm)",
         color: isNonStandard ? "var(--warning)" : "var(--text-secondary)",
         background: isNonStandard ? "var(--warning-bg)" : "var(--neu-bg)"
       }}

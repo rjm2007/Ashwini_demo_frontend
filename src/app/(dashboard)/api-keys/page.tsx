@@ -47,8 +47,6 @@ type Feedback = { kind: "ok" | "error" | "info"; message: string };
 /** Which services each credential actually affects, shown on the card. */
 const AFFECTS: Record<string, string[]> = {
   OPENAI_API_KEY: ["Document extraction", "Embeddings", "Chat answers", "Reranking"],
-  VAPI_PRIVATE_KEY: ["Agent prompt editing", "Settings page"],
-  VAPI_PUBLIC_KEY: ["Starting voice calls"],
 };
 
 function SourcePill({ source }: { source: ApiKeyStatus["source"] }) {
@@ -475,7 +473,7 @@ export default function ApiKeysPage() {
 
   return (
     <div style={{ maxWidth: 1400, margin: "0 auto" }}>
-      <BandHeader title="API keys" subtitle="Manage provider credentials. Saved values are encrypted and masked in the browser." />
+      <BandHeader title="API keys" subtitle="Saved keys are encrypted and masked." />
       <div className="library">
       {loading && (
         <div style={{ display: "flex", alignItems: "center", gap: 8, color: COLORS.textSecondary, fontSize: 13 }}>

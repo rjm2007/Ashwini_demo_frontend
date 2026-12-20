@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Files, UploadCloud, Settings, KeyRound, LogOut, PanelLeftClose,
-  PanelLeftOpen, CircleAlert, Phone, History, ShieldCheck, ChartNoAxesCombined, X, type LucideIcon } from "lucide-react";
+import { LayoutDashboard, Files, UploadCloud, KeyRound, LogOut, PanelLeftClose,
+  PanelLeftOpen, CircleAlert, ShieldCheck, ChartNoAxesCombined, X, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { logout } from "@/lib/auth";
 import Brand from "./layout/Brand";
@@ -21,18 +21,16 @@ const groups: { label: string; items: Item[] }[] = [
     { href: "/review", icon: ShieldCheck, title: "Review queue", roles: ["admin", "reviewer"] },
     { href: "/analytics", icon: ChartNoAxesCombined, title: "Analytics", roles: ["admin", "reviewer"] },
   ] },
-  { label: "Voice", items: [
-    { href: "/call", icon: Phone, title: "Voice call" },
-    { href: "/call-logs", icon: History, title: "Call logs" },
-  ] },
   { label: "Account", items: [
-    { href: "/settings", icon: Settings, title: "Settings", roles: ["admin"] },
     { href: "/api-keys", icon: KeyRound, title: "API keys", roles: ["admin"] },
   ] },
 ];
 
 export function navigation(role: string) {
-  return groups.map(group => ({ ...group, items: group.items.filter(i => !i.roles || i.roles.includes(role)) }));
+  // A heading with nothing under it for this role (e.g. "Account" for drivers) is not shown.
+  return groups
+    .map(group => ({ ...group, items: group.items.filter(i => !i.roles || i.roles.includes(role)) }))
+    .filter(group => group.items.length > 0);
 }
 
 export default function Sidebar({ compact, toggle, close }: { compact?: boolean; toggle?: () => void; close?: () => void }) {
