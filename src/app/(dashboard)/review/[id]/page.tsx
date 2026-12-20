@@ -16,7 +16,7 @@ function StatusBanner({ finalStatus }: { finalStatus?: string }) {
     bg = "var(--info-bg)";
     border = "var(--info)";
     color = "var(--info)";
-    text = "Pending final approval";
+    text = "Approved by a reviewer · waiting for an admin to certify";
   } else if (status === "certified") {
     bg = "var(--success-bg)";
     border = "var(--success-bg)";
