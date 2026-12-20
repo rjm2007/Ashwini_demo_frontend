@@ -46,10 +46,10 @@ export default function DocumentsPage() {
   const showArchived = filter === "Archived";
 
   const latest = useRef(0);
-  const fetchDocs = useCallback(() => {
+  const fetchDocs = useCallback((fresh = false) => {
     const request = ++latest.current;
     api
-      .get("/documents", { params: showArchived ? { repository: "archived", limit: 100 } : { limit: 100 } })
+      .get("/documents", { params: showArchived ? { repository: "archived", limit: 100 } : { limit: 100 }, fresh })
       .then((r) => {
         if (request !== latest.current) return;
         setDocuments(r.data.data || []);
@@ -83,7 +83,7 @@ export default function DocumentsPage() {
   });
   useEffect(() => {
     if (!anyInFlight) return;
-    const interval = setInterval(fetchDocs, 10000);
+    const interval = setInterval(() => fetchDocs(true), 10000); // live while processing
     return () => clearInterval(interval);
   }, [anyInFlight, fetchDocs]);
 
@@ -111,7 +111,7 @@ export default function DocumentsPage() {
           <input type="search" aria-label="Search documents" placeholder="Search filenames" value={search} onChange={e => setSearch(e.target.value)} />
         </label>
       </div>
-      {loadError && <div role="alert" className="notice">{loadError} <button className="underline" onClick={fetchDocs}>Retry</button></div>}
+      {loadError && <div role="alert" className="notice">{loadError} <button className="underline" onClick={() => fetchDocs(true)}>Retry</button></div>}
       <div className="card table-scroll">
         {loading ? <p className="animate-breathe p-8" role="status">Loading warranties…</p>
         : filtered.length ? <table className="data-table">
@@ -126,7 +126,7 @@ export default function DocumentsPage() {
             <td>{relativeDate(doc.uploadedAt)}</td>
             {canManage && <td style={{ textAlign: "right" }}>
               <DeleteDocumentButton compact={!showArchived} documentId={doc.id} filename={doc.originalFilename} role={role}
-                archived={doc.currentRepository === "archived"} onDone={fetchDocs} />
+                archived={doc.currentRepository === "archived"} onDone={() => fetchDocs(true)} />
             </td>}
           </tr>)}</tbody>
         </table>

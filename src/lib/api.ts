@@ -1,9 +1,72 @@
-import axios from "axios";
+import axios, { type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import type { PipelineEvent, QueryContext, SummaryPayload, Defect, EligibleVehicleGroup, VehicleAvailability, DefectMessage, CallLog, ApiKeyStatus } from "./types";
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001"
 });
+
+// ── Tab-switch cache ────────────────────────────────────────────────────────
+// GET responses are kept in memory, so going back to a tab shows its data at
+// once while a fresh copy loads quietly in the background for the next visit.
+// - A browser refresh empties it (memory only).
+// - Any successful change (POST/PATCH/PUT/DELETE: upload, approve, archive…)
+//   empties it, so your own actions always show up straight away.
+// - Polling callers pass { fresh: true } to always hit the network.
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** Skip the tab-switch cache and always ask the server. */
+    fresh?: boolean;
+  }
+}
+const CACHE_MAX_AGE_MS = 5 * 60_000; // never show anything older than this
+const REVALIDATE_AFTER_MS = 5_000; // refresh in the background when older than this
+const NEVER_CACHE = [/^\/auth\//, /\/events$/, /\/file$/, /\/pdf-url$/];
+const cache = new Map<string, { at: number; res: AxiosResponse }>();
+const inflight = new Map<string, Promise<AxiosResponse>>();
+const network = axios.getAdapter(axios.defaults.adapter);
+
+export function clearApiCache() {
+  cache.clear();
+}
+
+function cacheKey(config: InternalAxiosRequestConfig) {
+  const auth = String(config.headers?.Authorization || "").slice(-16); // per user
+  return `${auth}|${config.url}|${JSON.stringify(config.params || {})}`;
+}
+
+function fetchAndStore(key: string, config: InternalAxiosRequestConfig) {
+  const running = inflight.get(key);
+  if (running) return running;
+  const p = network(config)
+    .then((res) => {
+      cache.set(key, { at: Date.now(), res });
+      return res;
+    })
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+api.defaults.adapter = async (config) => {
+  const method = (config.method || "get").toLowerCase();
+  if (method !== "get") {
+    const res = await network(config);
+    cache.clear();
+    return res;
+  }
+  const url = config.url || "";
+  if (config.fresh || config.responseType === "arraybuffer" || NEVER_CACHE.some((r) => r.test(url))) {
+    return network(config);
+  }
+  const key = cacheKey(config);
+  const hit = cache.get(key);
+  const age = hit ? Date.now() - hit.at : Infinity;
+  if (hit && age < CACHE_MAX_AGE_MS) {
+    if (age > REVALIDATE_AFTER_MS) fetchAndStore(key, config).catch(() => cache.delete(key));
+    return { ...hit.res, config };
+  }
+  return fetchAndStore(key, config);
+};
 
 api.interceptors.request.use((config) => {
   const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;

@@ -15,7 +15,7 @@ export default function ReviewCount({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!allowed) return;
     let cancelled = false;
-    const load = () => api.get("/review/pending")
+    const load = (fresh = false) => api.get("/review/pending", { fresh })
       .then(({ data }) => {
         if (!Array.isArray(data)) throw new Error();
         if (!cancelled) setQueue({ count: data.length });
@@ -24,7 +24,7 @@ export default function ReviewCount({ children }: { children: ReactNode }) {
         if (!cancelled) setQueue({ error: String(err.response?.data?.message || "Queue unavailable") });
       });
     load();
-    const id = setInterval(load, 60_000);
+    const id = setInterval(() => load(true), 60_000);
     return () => { cancelled = true; clearInterval(id); };
   }, [allowed]);
   return <ReviewContext.Provider value={allowed ? queue : {}}>{children}</ReviewContext.Provider>;

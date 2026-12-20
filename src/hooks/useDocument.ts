@@ -24,10 +24,10 @@ export function useDocument(docId: string) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchDoc = useCallback(async () => {
+  const fetchDoc = useCallback(async (fresh = false) => {
     if (!docId) return;
     try {
-      const res = await api.get<DocumentDetail>(`/documents/${docId}`);
+      const res = await api.get<DocumentDetail>(`/documents/${docId}`, { fresh });
       setDoc(res.data);
       setError(null);
     } catch (err: unknown) {
@@ -50,10 +50,10 @@ export function useDocument(docId: string) {
     if (!docId || !doc) return;
     if (isResting(doc)) return;
 
-    const interval = setInterval(fetchDoc, 3000);
+    const interval = setInterval(() => fetchDoc(true), 3000); // live while processing
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docId, doc?.processingStatus, doc?.currentRepository, fetchDoc]);
 
-  return { doc: doc?.id === docId ? doc : null, loading, error, refresh: fetchDoc };
+  return { doc: doc?.id === docId ? doc : null, loading, error, refresh: () => fetchDoc(true) };
 }
