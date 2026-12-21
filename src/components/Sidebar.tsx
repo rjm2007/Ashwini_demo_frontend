@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Files, UploadCloud, KeyRound, LogOut, PanelLeftClose,
-  PanelLeftOpen, CircleAlert, ShieldCheck, ChartNoAxesCombined, X, type LucideIcon } from "lucide-react";
+  PanelLeftOpen, Plus, Clock3, CircleAlert, ShieldCheck, ChartNoAxesCombined, X, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { logout } from "@/lib/auth";
+import { useRecentReports } from "./layout/RecentReports";
 import Brand from "./layout/Brand";
 import { useReviewCount } from "./layout/ReviewCount";
 
@@ -37,6 +38,7 @@ export default function Sidebar({ compact, toggle, close }: { compact?: boolean;
   const { user } = useAuth();
   const { count } = useReviewCount();
   const path = usePathname();
+  const recent = useRecentReports();
   return <>
     <div className="side-head">
       <Brand compact={compact} />
@@ -54,6 +56,22 @@ export default function Sidebar({ compact, toggle, close }: { compact?: boolean;
           </Link>
         ))}
       </section>)}
+      {user?.role === "user" && !compact && <section className="side-checks">
+        <Link className="side-report" aria-label="Report a defect from sidebar" href="/defects#new" prefetch={false} onClick={event => {
+          close?.();
+          if (path === "/defects" && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            event.preventDefault();
+            window.location.hash = "new";
+          }
+        }}><Plus size={16} />Report a defect</Link>
+        {recent.length > 0 ? <>
+          <h2>Recent reports</h2>
+          {recent.map(report => <Link key={report.id} href={`/defects/${report.id}`} onClick={close}
+            className="side-recent" prefetch={false} aria-current={path === "/defects/" + report.id ? "page" : undefined}>
+            <Clock3 size={15} /><span>{report.vehicle}<small>{report.issue}</small></span>
+          </Link>)}
+        </> : <p>Driving a shared truck? Select it in a defect report to use the fleet warranty.</p>}
+      </section>}
     </nav>
     <div className="side-foot">
       {toggle && <button className="icon-button" onClick={toggle} aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}>

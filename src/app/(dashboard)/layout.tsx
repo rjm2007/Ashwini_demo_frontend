@@ -7,6 +7,7 @@ import Link from "next/link";
 import Sidebar, { navigation } from "@/components/Sidebar";
 import Topbar from "@/components/Topbar";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import RecentReports from "@/components/layout/RecentReports";
 import ReviewCount from "@/components/layout/ReviewCount";
 import "./shell.css";
 
@@ -36,7 +37,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   }, []);
   return (
     <ProtectedRoute>
-      <ReviewCount>
+      <ReviewCount><RecentReports>
         <div className="workspace">
           <a className="skip" href="#content">Skip to content</a>
           <aside className={compact ? "sidebar compact" : "sidebar"}>
@@ -51,7 +52,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <main id="content" tabIndex={-1}><AccessiblePage>{children}</AccessiblePage></main>
           </div>
         </div>
-      </ReviewCount>
+      </RecentReports></ReviewCount>
     </ProtectedRoute>
   );
 }

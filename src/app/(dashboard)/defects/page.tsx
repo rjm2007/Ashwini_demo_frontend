@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useRememberReports } from "@/components/layout/RecentReports";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getDefects } from "@/lib/api";
@@ -18,6 +19,7 @@ export default function DefectsPage() {
   const [search, setSearch] = useState("");
   const [defects, setDefects] = useState<Defect[]>([]);
   const [loading, setLoading] = useState(true);
+  useRememberReports(loading ? undefined : defects);
   const [error, setError] = useState("");
   const [showModal, setShowModal] = useState(false);
   const request = useRef(0);

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Menu, Search, X } from "lucide-react";
+import { logout } from "@/lib/auth";
+import { ChevronDown, ChevronRight, LogOut, Menu, Search, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import ThemeSwitch from "./ThemeSwitch";
 import WorkspaceGuide from "./WorkspaceGuide";
@@ -19,6 +20,31 @@ export default function Topbar({ openMenu }: { openMenu: () => void }) {
   const [, route, id] = pathname.split("/");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const account = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => { setExpanded(false); }, [pathname]);
+  useEffect(() => {
+    if (!expanded) return;
+    function outside(event: Event) {
+      if (!account.current?.contains(event.target as Node)) setExpanded(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setExpanded(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
+
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const [isMac, setIsMac] = useState(false);
@@ -29,6 +55,7 @@ export default function Topbar({ openMenu }: { openMenu: () => void }) {
   const results = items.filter(i => i.title.toLowerCase().includes(query.trim().toLowerCase()));
 
   function openSearch() {
+    setExpanded(false);
     setQuery("");
     setIndex(0);
     dialog.current?.showModal();
@@ -66,9 +93,18 @@ export default function Topbar({ openMenu }: { openMenu: () => void }) {
     </button>
     <WorkspaceGuide route={route} detail={!!id} role={user?.role} />
     <ThemeSwitch />
-    <div className="account" title={user?.email} aria-label={`Signed in as ${user?.email ?? name}`}>
-      <span className="avatar">{(name || user?.role || "•").slice(0, 2).toUpperCase()}</span>
-      <span className="account-name">{showName ? <>{name}<small>{roleLabel}</small></> : <span className="capitalize">{roleLabel}</span>}</span>
+    <div className="account" ref={account}>
+      <button type="button" className="account-trigger" ref={trigger} aria-expanded={expanded}
+        aria-controls="account-actions" aria-label={`Account options for ${user?.email ?? name}`}
+        onClick={() => setExpanded(value => !value)}>
+        <span className="avatar">{(name || user?.role || "•").slice(0, 2).toUpperCase()}</span>
+        <span className="account-name">{showName ? <>{name}<small>{roleLabel}</small></> : <span className="capitalize">{roleLabel}</span>}</span>
+        <ChevronDown size={15} aria-hidden />
+      </button>
+      <div id="account-actions" className="account-actions" hidden={!expanded}>
+        <p>{user?.email}<small className="capitalize">{roleLabel}</small></p>
+        <button type="button" onClick={() => { logout(); window.location.replace("/"); }}><LogOut size={16}/>Sign out</button>
+      </div>
     </div>
     <dialog className="palette" ref={dialog} aria-label="Search pages"
       onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>

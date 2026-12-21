@@ -1,5 +1,6 @@
 "use client";
 
+import { useRememberReports } from "@/components/layout/RecentReports";
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowRight, FileText, Files, Plus, UploadCloud } from "lucide-react";
@@ -77,6 +78,7 @@ export default function DashboardPage() {
   const queue = useReviewCount();
   const docs = useData(documents);
   const reports = useData(defects);
+  useRememberReports(reports.data);
   // LLM spend is admin-only (the API returns 403 to everyone else).
   const cost = useData(daily, user?.role === "admin");
   const history = useData(trend, user?.role === "admin");

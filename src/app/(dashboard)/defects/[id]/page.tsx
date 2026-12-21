@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
+import { useRememberReports } from "@/components/layout/RecentReports";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, MessagesSquare, Truck } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -77,6 +78,7 @@ export default function DefectThreadPage() {
 
 function Report({ id }: { id: string }) {
   const [defect, setDefect] = useState<Defect | null>(null);
+  useRememberReports(defect);
   const [error, setError] = useState("");
   const request = useRef(0);
   const refresh = useCallback(async () => {
