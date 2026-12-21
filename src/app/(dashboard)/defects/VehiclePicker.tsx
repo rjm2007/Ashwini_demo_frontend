@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ChevronDown, Loader2, Search, Truck } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
+import VehicleSearch, { type Choice } from "./VehicleSearch";
 import { checkVehicleAvailability, getEligibleDefectDocuments } from "@/lib/api";
 import type { EligibleVehicleGroup, EligibleVehicleOption, VehicleAvailability } from "@/lib/types";
 import { errorMessage } from "./formError";
@@ -29,7 +30,26 @@ export default function VehiclePicker({ error, onSelect }: {
   const [extra, setExtra] = useState<Match | null>(null);
   const [searching, setSearching] = useState(false);
   const request = useRef(0);
+  const returnFocus = useRef(false);
   const selected = index && index !== "extra" ? groups[Number(index)] : undefined;
+
+  const choices = useMemo(() => {
+    const rows: Choice[] = groups.map((group, i) => ({
+      value: String(i), label: vehicleLabel(group),
+      title: [group.make, group.model].filter(Boolean).join(" "), year: group.year,
+      detail: group.vehicles.length > 1 ? group.vehicles.length + " warranties" : undefined,
+    }));
+    if (extra) rows.push({
+      value: "extra", label: vehicleLabel(extra), year: extra.year,
+      title: [extra.make, extra.model].filter(Boolean).join(" ") || "Certified vehicle",
+    });
+    const order = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    return rows.sort((a, b) => order.compare(a.title, b.title) || (b.year ?? 0) - (a.year ?? 0));
+  }, [groups, extra]);
+  const warranties = useMemo(() => selected?.vehicles.map((vehicle, i) => {
+    const label = warrantyLabel(vehicle, i + 1);
+    return { value: vehicle.documentId, title: label, label };
+  }) ?? [], [selected]);
 
   const load = useCallback(async () => {
     const id = ++request.current;
@@ -65,12 +85,20 @@ export default function VehiclePicker({ error, onSelect }: {
     setIndex(i < 0 ? "extra" : String(i));
     select(match.documentId);
     setSearching(false);
-    requestAnimationFrame(() => document.getElementById("vehicle")?.focus());
+    returnFocus.current = true;
   }
 
   const empty = !loading && !loadError && !groups.length && !extra;
   const check = searching || empty;
   const multiple = (selected?.vehicles.length ?? 0) > 1;
+  useLayoutEffect(() => {
+    // Restore focus as the lookup closes, before the user can start editing another field.
+    if (!check && returnFocus.current) {
+      returnFocus.current = false;
+      document.getElementById("vehicle")?.focus();
+    }
+  }, [check]);
+
   return (
     <div className="vehicle-picker">
       <div className="picker-heading">
@@ -87,41 +115,21 @@ export default function VehiclePicker({ error, onSelect }: {
       </div>
       {!check && (
         <>
-          <div className="vehicle-select">
-            <Truck size={18} aria-hidden />
-            <select id="vehicle" required value={index} disabled={loading || (!extra && !groups.length)}
-              aria-invalid={!!error && !multiple} aria-describedby={error && !multiple ? "vehicle-error" : undefined}
-              onChange={e => {
-                const value = e.target.value;
-                setIndex(value);
-                const group = groups[Number(value)];
-                if (value === "extra") select(extra?.documentId || "");
-                else select(value && group?.vehicles.length === 1 ? group.vehicles[0].documentId : "");
-              }}>
-              <option value="" disabled>{loading ? "Loading certified vehicles…" : loadError ? "Vehicle list unavailable" : "Select a vehicle"}</option>
-              {extra && <option value="extra">{vehicleLabel(extra)}</option>}
-              {groups.map((group, i) => (
-                <option key={group.vehicles[0].documentId} value={i}>{vehicleLabel(group)}</option>
-              ))}
-            </select>
-            <ChevronDown size={16} aria-hidden />
-          </div>
+          <VehicleSearch id="vehicle" value={index} options={choices}
+            placeholder={loading ? "Loading certified vehicles…" : loadError && !extra ? "Vehicle list unavailable" : "Search make, model or year"}
+            disabled={loading || !choices.length} invalid={!!error && !multiple}
+            onChange={value => {
+              setIndex(value);
+              const group = value && value !== "extra" ? groups[Number(value)] : undefined;
+              select(value === "extra" ? extra?.documentId || "" :
+                group?.vehicles.length === 1 ? group.vehicles[0].documentId : "");
+            }} />
           {loadError && !extra && <p role="alert">{loadError} <button type="button" className="underline" onClick={load}>Retry</button></p>}
           {selected && multiple && (
             <div className="report-field vin-field">
               <label htmlFor="vin">Warranty or VIN</label>
-              <div className="vin-select">
-                <select id="vin" required value={documentId} onChange={e => select(e.target.value)}
-                  aria-invalid={!!error} aria-describedby={error ? "vehicle-error" : undefined}>
-                  <option value="" disabled>Select a warranty</option>
-                  {selected.vehicles.map((v, i) => (
-                    <option key={v.documentId} value={v.documentId}>
-                      {warrantyLabel(v, i + 1)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={16} aria-hidden />
-              </div>
+              <VehicleSearch key={index} id="vin" value={documentId} options={warranties}
+                placeholder="Search VIN or warranty type" invalid={!!error} onChange={select} />
             </div>
           )}
           {selected && !multiple && <p className="vehicle-note">{warrantyLabel(selected.vehicles[0])}</p>}

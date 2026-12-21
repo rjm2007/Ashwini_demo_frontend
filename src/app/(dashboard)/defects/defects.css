@@ -121,15 +121,34 @@ dialog.report {
 .picker-heading { min-height: 32px; margin-bottom: 4px; }
 .picker-heading button, .vehicle-results a { font-size: 12.5px; font-weight: 510; color: var(--accent-hover); min-height: 32px; }
 .picker-heading button:hover, .vehicle-results a:hover { text-decoration: underline; }
-.vehicle-select, .vin-select, .mileage-field { position: relative; }
-.vehicle-select svg, .vin-select svg, .mileage-field span { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted); }
-.vehicle-select svg:first-child { left: 13px; }
-.vehicle-select svg:last-child, .vin-select svg, .mileage-field span { right: 13px; }
-.vehicle-select select { padding-inline: 40px 36px; appearance: none; }
+.vehicle-select, .mileage-field { position: relative; }
+.vehicle-search-icon, .mileage-field span { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted); }
+.vehicle-search-icon { left: 13px; }
+.mileage-field span { right: 13px; }
+.report-body .vehicle-select input { padding-inline: 39px 40px; text-overflow: ellipsis; }
+.report-body .vehicle-select input:placeholder-shown { padding-right: 9px; }
+.clear-vehicle { display: grid; place-items: center; position: absolute; inset: 0 0 0 auto; width: 40px; border-radius: 8px; color: var(--text-muted); }
+.clear-vehicle:hover { background: var(--bg-hover); color: var(--text-primary); }
+.vehicle-menu {
+  position: absolute; z-index: 3; inset: calc(100% + 5px) 0 auto; border-radius: 9px;
+  background: var(--bg-surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow-md); overflow: hidden;
+}
+.vehicle-count { display: flex; padding: 8px 13px; color: var(--text-muted); background: var(--bg-raised); font-size: 12px; }
+.vehicle-menu [role=listbox] { max-height: min(226px, 29dvh); overflow-y: auto; overscroll-behavior: contain; }
+.vehicle-menu [role=option] {
+  display: flex; align-items: center; gap: 10px; padding: 10px 13px; min-height: 45px;
+  cursor: pointer; font-size: 14px; font-weight: 520; border-top: 1px solid var(--border);
+}
+.vehicle-menu [role=option] > span:first-child { flex: 1; }
+.vehicle-menu [role=option] small { display: block; font-size: 12px; color: var(--text-muted); font-weight: 420; }
+.vehicle-menu [data-active=true] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
+.vehicle-menu [aria-selected=true] svg { color: var(--accent-hover); }
+.vehicle-year { flex: none; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text-secondary); }
+@media (hover: hover) { .vehicle-menu [role=option]:hover { background: var(--bg-hover); } }
+@media (max-height: 520px) { .vehicle-menu [role=listbox] { max-height: 24dvh; } }
 .vehicle-note { margin-top: 6px; font-size: 12.5px; color: var(--text-muted); }
 .vin-field { margin-top: 14px; }
-.vin-select { margin-top: 7px; }
-.vin-select select { appearance: none; padding-right: 36px; }
+.vin-field .vehicle-select { margin-top: 7px; }
 .vehicle-results button { flex-shrink: 0; white-space: nowrap; }
 .vehicle-lookup { padding: 12px 14px; border: 1px solid var(--border); background: var(--bg-raised); border-radius: 8px; }
 .vehicle-lookup p, .report-limits p { font-size: 13px; color: var(--text-secondary); }
