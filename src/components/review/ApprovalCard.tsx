@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import {
   ShieldCheck, Loader2, CheckCircle2, AlertCircle, Gauge, Target, ClipboardCheck,
 } from "lucide-react";
-import { certifyDocument, patchReviewMetadata } from "../../lib/api";
+import api, { certifyDocument, patchReviewMetadata } from "../../lib/api";
 import type { DocumentMasterSchema } from "../../lib/types";
 import type { DocumentDetail } from "../../lib/types";
 
@@ -62,6 +62,19 @@ export default function ApprovalCard({
   const [currentMileage, setCurrentMileage] = useState(document.assetCurrentMileage != null ? String(document.assetCurrentMileage) : "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // Two steps: "Approve review" (reviewer or admin), then "Certify" (admin only).
+  // The server's /review/:id/state flags decide which step this card offers.
+  const [flags, setFlags] = useState<{ canReviewerApprove?: boolean; canAdminApprove?: boolean } | null>(null);
+  const [flagsVersion, setFlagsVersion] = useState(0);
+  useEffect(() => {
+    let active = true;
+    api.get(`/review/${docId}/state`, { fresh: true })
+      .then(({ data }) => { if (active) setFlags(data || {}); })
+      .catch(() => { if (active) setFlags({}); });
+    return () => { active = false; };
+  }, [docId, flagsVersion]);
+  const step: "review" | "certify" | null =
+    flags?.canReviewerApprove ? "review" : flags?.canAdminApprove ? "certify" : null;
 
   // Sync from parent when document refreshes
   useEffect(() => {
@@ -84,7 +97,7 @@ export default function ApprovalCard({
     year !== String(document.year ?? "") || vin !== String(meta.vin ?? "") ||
     chassisId !== String(meta.chassis_id ?? "") || purchaseDate !== (document.assetPurchaseDate || "") ||
     currentMileage !== String(document.assetCurrentMileage ?? "");
-  const canCertify = hasRequiredFields && !saving && !dirty;
+  const canCertify = hasRequiredFields && !saving && !dirty && !!step;
   const confidence = extractConfidence(masterSchema);
   const coverage = extractCoverage(masterSchema);
   const validation = extractValidation(masterSchema);
@@ -120,15 +133,24 @@ export default function ApprovalCard({
     setState("loading");
     setErrorMsg("");
     try {
-      await certifyDocument(docId);
-      setState("success");
+      if (step === "review") {
+        await api.post(`/review/${docId}/reviewer-approve`, { comment: "Review approved via UI" });
+        // Step 1 done: show the Certify step next.
+        setState("idle");
+        setFlagsVersion(v => v + 1);
+      } else {
+        await certifyDocument(docId);
+        setState("success");
+      }
       onApproved?.();
     } catch (err: unknown) {
       // Surface the REAL backend message, not the generic axios wrapper
-      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      const e = err as { response?: { data?: { message?: string | string[] } }; message?: string };
+      const m = e?.response?.data?.message;
       setErrorMsg(
-        e?.response?.data?.message || e?.message || "Certification failed. Please try again."
+        (Array.isArray(m) ? m.join(" ") : m) || e?.message || "Action failed. Please try again."
       );
+      setFlagsVersion(v => v + 1);
       setState("error");
     }
   };
@@ -167,7 +189,9 @@ export default function ApprovalCard({
             Document Ready for Review
           </h3>
           <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--text-secondary)" }}>
-            Confirm the required vehicle fields, then certify to run extraction.
+            {step === "certify"
+              ? "Step 2 of 2 · review approved. Certify to run extraction."
+              : "Step 1 of 2 · confirm the vehicle fields, then approve the review."}
           </p>
         </div>
       </div>
@@ -326,7 +350,7 @@ export default function ApprovalCard({
                 gap: 8, letterSpacing: "0.02em",
               }}
             >
-              <ShieldCheck size={16} /> APPROVE DOCUMENT
+              <ShieldCheck size={16} /> {flags === null ? "Loading…" : step === "certify" ? "CERTIFY" : step === "review" ? "APPROVE REVIEW" : "NO ACTION AVAILABLE"}
             </button>
           )}
 
@@ -341,7 +365,9 @@ export default function ApprovalCard({
               }}
             >
               <p style={{ margin: "0 0 12px", fontSize: 13, color: "var(--text-primary)", lineHeight: 1.5 }}>
-                This will certify the document and run extraction + embedding. Proceed?
+                {step === "certify"
+                  ? "This will certify the document and run extraction + embedding. Proceed?"
+                  : "This completes the review step. You can certify it next. Proceed?"}
               </p>
               <div style={{ display: "flex", gap: 8 }}>
                 <button
@@ -354,7 +380,7 @@ export default function ApprovalCard({
                     display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                   }}
                 >
-                  <CheckCircle2 size={14} /> Yes, Certify
+                  <CheckCircle2 size={14} /> {step === "certify" ? "Yes, certify" : "Yes, approve review"}
                 </button>
                 <button
                   type="button"
@@ -380,7 +406,7 @@ export default function ApprovalCard({
                 gap: 8, padding: "12px", color: "var(--text-secondary)", fontSize: 13,
               }}
             >
-              <Loader2 size={16} className="animate-spin" /> Certifying…
+              <Loader2 size={16} className="animate-spin" /> {step === "certify" ? "Certifying…" : "Approving…"}
             </div>
           )}
 

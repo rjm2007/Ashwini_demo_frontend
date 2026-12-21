@@ -46,6 +46,9 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
   const [error, setError] = useState("");
   const [dragHover, setDragHover] = useState(false);
   const [duplicate, setDuplicate] = useState<DuplicateInfo | null>(null);
+  // 400/413: the server refused this file (password-protected, too many pages,
+  // unreadable, too large). Retrying the same file cannot succeed.
+  const [refused, setRefused] = useState(false);
 
   const match = duplicate?.duplicateOf;
   const staff = !!duplicate && isStaffUser();
@@ -59,6 +62,7 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
     onDocument();
     setError("");
     setDuplicate(null);
+    setRefused(false);
     setZoneState("idle");
     if (inputRef.current) inputRef.current.value = "";
   };
@@ -109,8 +113,15 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
         setZoneState("duplicate");
         return;
       }
-      const msg = (res?.data as { message?: string | string[] } | undefined)?.message || "Upload failed";
-      setError(Array.isArray(msg) ? msg.join(", ") : String(msg));
+      const raw = (res?.data as { message?: string | string[] } | undefined)?.message;
+      const msg = Array.isArray(raw) ? raw.join(", ") : typeof raw === "string" ? raw : "";
+      setRefused(res?.status === 400 || res?.status === 413);
+      setError(
+        msg ||
+        (res?.status === 413 ? "The file exceeds 50 MB. Choose a smaller PDF." :
+          res?.status === 400 ? "This PDF could not be accepted. Choose another file." :
+          "Upload failed")
+      );
       setZoneState("error");
     }
   };
@@ -392,7 +403,7 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
           </p>
           <button
             type="button"
-            onClick={file ? onUpload : reset}
+            onClick={file && !refused ? onUpload : reset}
             style={{
               fontSize: 13,
               padding: "6px 12px",
@@ -403,7 +414,7 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
               cursor: "pointer"
             }}
           >
-            {file ? "Retry upload" : "Dismiss"}
+            {file && !refused ? "Retry upload" : refused ? "Choose another PDF" : "Dismiss"}
           </button>
         </div>
       ) : null}

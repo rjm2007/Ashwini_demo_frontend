@@ -11,13 +11,13 @@ function StatusBanner({ finalStatus }: { finalStatus?: string }) {
   let bg = "var(--info-bg)";
   let border = "var(--info-bg)";
   let color = "var(--info)";
-  let text = "Pending reviewer approval";
+  let text = "Step 1 of 2 · waiting for review";
 
   if (status === "reviewer_approved") {
     bg = "var(--info-bg)";
     border = "var(--info)";
     color = "var(--info)";
-    text = "Approved by a reviewer · waiting for an admin to certify";
+    text = "Step 2 of 2 · review approved, waiting for an admin to certify";
   } else if (status === "certified") {
     bg = "var(--success-bg)";
     border = "var(--success-bg)";
@@ -46,8 +46,8 @@ function StatusBanner({ finalStatus }: { finalStatus?: string }) {
 }
 
 const decisions = {
-  "reviewer-approve": { label: "Approve as reviewer", note: "The warranty will await admin certification.", done: "Approved for certification." },
-  "admin-approve": { label: "Certify document", note: "Drivers can use this warranty once processing finishes.", done: "Warranty certified." },
+  "reviewer-approve": { label: "Approve review", note: "Step 1 of 2. An admin certifies it next.", done: "Approved for certification." },
+  "admin-approve": { label: "Certify", note: "Step 2 of 2. Drivers can use this warranty once processing finishes.", done: "Warranty certified." },
   reject: { label: "Reject", note: "This warranty will leave the review queue.", done: "Warranty rejected." },
 };
 type Decision = keyof typeof decisions;
@@ -254,6 +254,9 @@ function Review({ params }: { params: { id: string } }) {
                   {busy && decision === kind ? "Processing…" : decisions[kind].label}
                 </button>
               ))}
+              {!allowed.length && String(state.finalStatus || "").toLowerCase() === "reviewer_approved" && (
+                <p role="status" className="text-sm text-[var(--text-secondary)]">Waiting for admin. An admin certifies this warranty next.</p>
+              )}
               {!allowed.length && <Link className="text-sm text-[var(--accent)]" href="/review">Back to review queue →</Link>}
             </div>
           </div>
