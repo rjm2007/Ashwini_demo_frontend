@@ -67,6 +67,7 @@ export default function DefectThread({
     <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, overflow: "hidden" }}>
       {/* Conversation */}
       <div
+        role="log" aria-label="Coverage messages"
         ref={scrollRef}
         style={{
           flex: 1,
@@ -164,7 +165,7 @@ export default function DefectThread({
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={onKeyDown}
             rows={1}
-            disabled={sending}
+            readOnly={sending}
             placeholder="Ask about this decision…"
             style={{
               flex: 1,

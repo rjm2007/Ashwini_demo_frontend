@@ -55,7 +55,6 @@ export default function Sidebar({ compact, toggle, close }: { compact?: boolean;
         ))}
       </section>)}
     </nav>
-    {!compact && <div aria-hidden className="side-bridge" />}
     <div className="side-foot">
       {toggle && <button className="icon-button" onClick={toggle} aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}>
         {compact ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}

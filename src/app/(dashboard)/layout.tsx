@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import Link from "next/link";
@@ -24,6 +24,16 @@ function AccessiblePage({ children }: { children: ReactNode }) {
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   const menu = useRef<HTMLDialogElement>(null);
   const [compact, setCompact] = useState(false);
+  const pathname = usePathname();
+  useEffect(() => { menu.current?.close(); }, [pathname]);
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 1080px)");
+    function onResize() {
+      if (!mobile.matches) menu.current?.close();
+    }
+    mobile.addEventListener("change", onResize);
+    return () => mobile.removeEventListener("change", onResize);
+  }, []);
   return (
     <ProtectedRoute>
       <ReviewCount>

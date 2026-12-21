@@ -35,12 +35,14 @@ export default function UploadPage() {
   const router = useRouter();
   const [id, setId] = useState<string>();
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   const [recent, setRecent] = useState<(DocumentItem & { fileSize?: number })[]>([]);
 
   useEffect(() => {
     let active = true;
-    api.get("/documents").then((r) => {
+    setLoading(true);
+    api.get("/documents", { fresh: attempt > 0 }).then((r) => {
       if (!active) return;
       setError("");
       const list = (r.data.data || []) as DocumentItem[];
@@ -48,7 +50,7 @@ export default function UploadPage() {
     }).catch(e => { if (active) setError(String(e.response?.data?.message || "Could not load recent uploads.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [id]);
+  }, [id, attempt]);
 
   return (
     <div>
@@ -100,7 +102,7 @@ export default function UploadPage() {
             </Link>
           </div>
 
-          {loading ? <p role="status" className="p-4 animate-breathe">Loading uploads…</p> : error ? <p role="alert" className="notice">{error}</p> : recent.length === 0 ? (
+          {loading ? <p role="status" className="p-4 animate-breathe">Loading uploads…</p> : error ? <p role="alert" className="notice">{error} <button className="underline" onClick={() => setAttempt(n => n + 1)}>Retry</button></p> : recent.length === 0 ? (
             <div
               style={{
                 padding: "32px 20px",
@@ -116,8 +118,9 @@ export default function UploadPage() {
               <button
                 key={doc.id}
                 type="button"
+                title={doc.originalFilename}
                 onClick={() => router.push(`/documents/${doc.id}`)}
-                className="card-hover"
+                className="card-hover focus-visible:outline-offset-[-3px]"
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -167,7 +170,7 @@ export default function UploadPage() {
                   </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: "42%", overflowWrap: "anywhere" }}>
                   <DocumentStatusBadge status={documentStatus(doc)} />
                 </div>
               </button>

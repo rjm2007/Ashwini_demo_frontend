@@ -7,10 +7,15 @@ export default function CoverageCard({ row }: { row: CoverageComponent }) {
   const hierarchy = row.coverage_hierarchy || {};
 
   const periodText = period.duration_text || [
-    period.duration_months ? `${period.duration_months} mo` : null,
-    period.mileage_limit ? `${period.mileage_limit} ${period.mileage_unit || "mi"}` : null,
+    period.duration_months != null ? `${period.duration_months} mo` : null,
+    period.mileage_unit === "unlimited" ? "Unlimited mileage" :
+      period.mileage_limit != null ? `${period.mileage_limit.toLocaleString()} ${period.mileage_unit || "mi"}` : null,
   ].filter(Boolean).join(" / ");
   const path = [hierarchy.system, hierarchy.subsystem, hierarchy.component_group].filter(Boolean).join(" › ");
+
+  function amount(value: number, currency?: string) {
+    return currency && currency !== "USD" ? `${value.toLocaleString()} ${currency}` : "$" + value.toLocaleString();
+  }
 
   return (
     <div className="card" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -42,10 +47,10 @@ export default function CoverageCard({ row }: { row: CoverageComponent }) {
       {path && <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{path}</div>}
       <div className="flex flex-wrap gap-1.5 empty:hidden">
         {row.limit_of_liability?.amount != null ? (
-          <Badge label={`Liability limit $${row.limit_of_liability.amount.toLocaleString()}`} />
+          <Badge label={`Liability limit ${amount(row.limit_of_liability.amount, row.limit_of_liability.currency)}`} />
         ) : null}
         {row.deductible?.amount != null ? (
-          <Badge label={`Deductible $${row.deductible.amount}`} />
+          <Badge label={`Deductible ${amount(row.deductible.amount, row.deductible.currency)}`} />
         ) : null}
         {row.plan_tier ? <Badge label={row.plan_tier} /> : null}
       </div>

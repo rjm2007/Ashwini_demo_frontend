@@ -31,6 +31,7 @@ const CostView = dynamic(() => import("../../../../components/observability/Cost
 
 export default function DocumentDetailPage({ params }: { params: { id: string } }) {
   const router = useRouter();
+  const content = useRef<HTMLDivElement>(null);
   const chatTrigger = useRef<HTMLButtonElement>(null);
   const { doc, loading, error, refresh } = useDocument(params.id);
   const processingStatus = doc?.processingStatus || "";
@@ -40,10 +41,15 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
     doc?.id === params.id ? params.id : "",
     processingStatus,
     doc?.currentRepository === "certified",
+    doc?.currentRepository,
   );
   const [leftTab, setLeftTab] = useState<"pipeline" | "summary" | "logs" | "metrics" | "cost">("pipeline");
+  useEffect(() => {
+    content.current?.scrollTo(0, 0);
+  }, [leftTab]);
   const [summaryPayload, setSummaryPayload] = useState<SummaryPayload | null>(null);
   const [summaryError, setSummaryError] = useState("");
+  const [summaryAttempt, setSummaryAttempt] = useState(0);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const role = getUser()?.role;
   const isAdmin = role === "admin";
@@ -66,9 +72,8 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
 
   /* ─── Switch to summary tab when processing completes ─── */
   useEffect(() => {
-    if (coverageReady) {
-      setLeftTab("summary");
-    }
+    if (coverageReady) setLeftTab("summary");
+    else setLeftTab(tab => tab === "summary" || tab === "cost" ? "pipeline" : tab);
   }, [coverageReady]);
 
   /* ─── Load summary data when complete ─── */
@@ -85,7 +90,7 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
       .catch(err => { if (!active) return; setSummaryPayload(null); setSummaryError(String(err.response?.data?.message || "Could not load coverage.")); })
       .finally(() => { if (active) setSummaryLoading(false); });
     return () => { active = false; };
-  }, [params.id, coverageReady]);
+  }, [params.id, coverageReady, summaryAttempt]);
 
   if (loading && !doc) {
     return (
@@ -106,7 +111,11 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
 
   if (error && !doc) {
     return (
-      <div role="alert" className="notice m-6">{error} <Link href="/documents" className="underline">Back to documents</Link></div>
+      <div role="alert" className="notice m-6 flex flex-wrap gap-3">
+        {error}
+        <button className="underline" onClick={refresh}>Retry</button>
+        <Link href="/documents" className="underline">Back to documents</Link>
+      </div>
     );
   }
 
@@ -208,7 +217,7 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
         {doc?.warrantyType && <WarrantyTypeBadge warrantyType={doc.warrantyType} />}
       </header>
 
-      {/* ═══ Body: left workspace + right analyst ═══ */}
+      {error && <div role="alert" className="notice">{error} <button className="underline" onClick={refresh}>Retry</button></div>}
       <div style={{ display: "flex", flex: 1, minHeight: 0 }}>
         {/* ─── Left column (workspace) ─── */}
         <div
@@ -261,7 +270,7 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
           </div>
 
           {/* Tab content */}
-          <div style={{ flex: 1, overflowY: "auto", background: "var(--bg-page)" }}>
+          <div ref={content} style={{ flex: 1, overflowY: "auto", background: "var(--bg-page)" }}>
             {leftTab === "pipeline" && (
               <div className="px-5 py-2">
                 {eventError && <p className="notice" role="alert">{eventError}</p>}
@@ -290,7 +299,7 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
                   masterSchema={doc.masterSchemaJson}
                   filename={doc.originalFilename}
                   docId={params.id}
-                  onViewSummary={() => setLeftTab("summary")}
+                  onViewSummary={coverageReady ? () => setLeftTab("summary") : undefined}
                   onAskQuestions={canAsk ? () => chatTrigger.current?.click() : undefined}
                 />
               </div>
@@ -313,7 +322,7 @@ export default function DocumentDetailPage({ params }: { params: { id: string } 
                       fontSize: 13,
                     }}
                   >
-                    {summaryError ? <p role="alert" className="notice">{summaryError}</p> : "Coverage data is not available"}
+                    {summaryError ? <p role="alert" className="notice">{summaryError} <button className="underline" onClick={() => setSummaryAttempt(n => n + 1)}>Retry</button></p> : "Coverage data is not available"}
                   </div>
                 )}
               </div>

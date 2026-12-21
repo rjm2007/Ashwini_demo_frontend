@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
+import Link from "next/link";
 import api from "../../../../lib/api";
 import MetadataEditor from "../../../../components/MetadataEditor";
 
@@ -44,7 +45,21 @@ function StatusBanner({ finalStatus }: { finalStatus?: string }) {
   );
 }
 
+const decisions = {
+  "reviewer-approve": { label: "Approve as reviewer", note: "The warranty will await admin certification.", done: "Approved for certification." },
+  "admin-approve": { label: "Certify document", note: "Drivers can use this warranty once processing finishes.", done: "Warranty certified." },
+  reject: { label: "Reject", note: "This warranty will leave the review queue.", done: "Warranty rejected." },
+};
+type Decision = keyof typeof decisions;
+
 export default function ReviewDetailPage({ params }: { params: { id: string } }) {
+  return <Review key={params.id} params={params} />;
+}
+
+function Review({ params }: { params: { id: string } }) {
+  const [pendingEdits, setPendingEdits] = useState(false);
+  const [decision, setDecision] = useState<Decision>("reviewer-approve");
+  const confirm = useRef<HTMLDialogElement>(null);
   const [document, setDocument] = useState<any>(null);
   const [pdfUrl, setPdfUrl] = useState("");
   const [state, setState] = useState<any>(null);
@@ -55,31 +70,33 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
   const [pdfError, setPdfError] = useState("");
   const [message, setMessage] = useState("");
 
-  const refresh = async () => {
-    const [docResponse, stateResponse, urlResponse] = await Promise.all([
-      api.get(`/documents/${params.id}`),
-      api.get(`/review/${params.id}/state`),
-      api.get(`/documents/${params.id}/pdf-url`).catch(err => {
-        setPdfError(String(err.response?.data?.message || "No PDF preview available."));
-        return { data: { url: "" } };
-      })
+  const refresh = useCallback(async () => {
+    const [docResponse, stateResponse, preview] = await Promise.all([
+      api.get(`/documents/${params.id}`, { fresh: true }),
+      api.get(`/review/${params.id}/state`, { fresh: true }),
+      api.get(`/documents/${params.id}/pdf-url`)
+        .then(({ data }) => ({ url: data.url || "", error: "" }))
+        .catch(err => ({ url: "", error: String(err.response?.data?.message || "No PDF preview available.") })),
     ]);
     setDocument(docResponse.data);
     setState(stateResponse.data);
-    setPdfUrl(urlResponse.data.url || "");
-  };
-
-  useEffect(() => {
-    refresh().catch(err => {
-      setLoadError(String(err.response?.data?.message || "Could not load this review."));
-      setDocument(null);
-      setState(null);
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setPdfUrl(preview.url);
+    setPdfError(preview.error);
   }, [params.id]);
 
-  const runAction = async (kind: "reviewer-approve" | "admin-approve" | "reject") => {
-    if (!window.confirm("Are you sure?")) return;
+  const loadReview = useCallback(() => {
+    setLoadError("");
+    setDocument(null);
+    refresh().catch(err => {
+      setLoadError(String(err.response?.data?.message || "Could not load this review."));
+    });
+  }, [refresh]);
+
+  useEffect(loadReview, [loadReview]);
+
+  const runAction = async (kind: Decision) => {
+    confirm.current?.close();
+    if (busy || pendingEdits) return;
     setBusy(true);
     setFailed(false);
     setMessage("");
@@ -97,8 +114,15 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
           comment: comment || "Certified."
         });
       }
-      await refresh();
-      setMessage("Action completed successfully.");
+      setComment("");
+      setMessage(decisions[kind].done);
+      // The server already committed this decision. A failed refresh must
+      // never prompt the reviewer to submit it again.
+      try {
+        await refresh();
+      } catch {
+        setLoadError(`${decisions[kind].done} Could not reload the updated review.`);
+      }
     } catch (err: unknown) {
       setFailed(true);
       // Show the server's reason (e.g. "A certified warranty for Volvo VNL 2020
@@ -114,8 +138,18 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
     }
   };
 
-  if (loadError) return <div role="alert" className="notice m-6">{loadError}</div>;
+  if (loadError) return <div role="alert" className="notice m-6 flex flex-wrap gap-3">
+    {loadError}
+    <button className="underline" onClick={loadReview}>Reload review</button>
+    <Link href="/review" className="underline">Back to queue</Link>
+  </div>;
   if (!document || !state) return <div role="status" className="card p-8 m-6 animate-breathe">Loading review…</div>;
+
+  const allowed = ([
+    state.canReviewerApprove && "reviewer-approve",
+    state.canAdminApprove && "admin-approve",
+    state.canReject && "reject",
+  ] as const).filter((kind): kind is Decision => Boolean(kind));
 
   const textareaStyle = {
     width: "100%",
@@ -130,7 +164,7 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
   };
 
   return (
-    <div className="animate-page-in library">
+    <div className="animate-page-in library [overflow-wrap:anywhere]">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         <div className="card lg:w-[52%] lg:sticky lg:top-[76px]" style={{ overflow: "hidden", flexShrink: 0 }}>
           <div
@@ -142,17 +176,17 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
               borderBottom: "1px solid var(--border)"
             }}
           >
-            <span className="truncate text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+            <span title={document.originalFilename} className="line-clamp-2 text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
               {document?.originalFilename || "PDF Preview"}
             </span>
             {pdfUrl ? (
-              <a aria-label="Open PDF in a new tab" href={pdfUrl} target="_blank" rel="noreferrer" style={{ color: "var(--text-muted)" }}>
-                <Download size={14} />
+              <a className="icon-button shrink-0" aria-label="Open PDF in a new tab" href={pdfUrl} target="_blank" rel="noreferrer" style={{ color: "var(--text-muted)" }}>
+                <ExternalLink size={17} />
               </a>
             ) : null}
           </div>
           {pdfUrl ? (
-            <iframe title="pdf" src={pdfUrl} style={{ width: "100%", height: "min(76dvh,880px)", border: "none" }} />
+            <iframe title="Warranty preview" src={pdfUrl} style={{ width: "100%", height: "min(76dvh,880px)", border: "none" }} />
           ) : (
             <p style={{ padding: 24, color: "var(--text-muted)" }}>{pdfError || "No PDF preview available."}</p>
           )}
@@ -163,7 +197,7 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
 
           <div className="card" style={{ padding: 16, marginBottom: 16 }}>
             <h2 className="mb-3 text-base font-semibold">Vehicle details</h2>
-            <MetadataEditor document={document} readOnly={false} />
+            <MetadataEditor key={document.updatedAt || document.id} document={document} disabled={busy} onPendingChange={setPendingEdits} />
           </div>
 
           <div className="card" style={{ padding: 16 }}>
@@ -182,13 +216,13 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
               </p>
             ) : null}
 
-            {(state?.canReviewerApprove || state?.canAdminApprove || state?.canReject) && (
+            {allowed.length > 0 && (
               <>
                 <label htmlFor="review-comment" className="mb-1 block text-sm" style={{ color: "var(--text-secondary)" }}>
                   Add a comment (optional)
                 </label>
                 <textarea
-                  id="review-comment" value={comment}
+                  id="review-comment" className="max-sm:!text-base" disabled={busy} value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   placeholder="Explain your decision…"
                   rows={3}
@@ -205,73 +239,41 @@ export default function ReviewDetailPage({ params }: { params: { id: string } })
               </>
             )}
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {state?.canReviewerApprove && (
+            {pendingEdits && allowed.length > 0 && (
+              <p role="status" className="mb-3 text-sm text-[var(--warning)]">Save or discard your vehicle edits before deciding.</p>
+            )}
+            <div className="grid gap-2">
+              {allowed.map(kind => (
                 <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => runAction("reviewer-approve")}
-                  style={{
-                    width: "100%",
-                    padding: "10px",
-                    backgroundColor: busy ? "var(--bg-raised)" : "var(--accent)",
-                    color: busy ? "var(--text-secondary)" : "var(--accent-fg)",
-                    border: "none",
-                    borderRadius: 8,
-                    fontWeight: 600,
-                    cursor: busy ? "not-allowed" : "pointer"
-                  }}
+                  key={kind} type="button" className="action" disabled={busy || pendingEdits}
+                  onClick={() => { setDecision(kind); confirm.current?.showModal(); }}
+                  style={kind === "reject" ? {
+                    background: "transparent", color: "var(--state-failed)", border: "1px solid currentColor",
+                  } : undefined}
                 >
-                  {busy ? "Processing..." : "Approve as Reviewer"}
+                  {busy && decision === kind ? "Processing…" : decisions[kind].label}
                 </button>
-              )}
-              {state?.canAdminApprove && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => runAction("admin-approve")}
-                  style={{
-                    width: "100%",
-                    padding: "10px",
-                    backgroundColor: busy ? "var(--bg-raised)" : "var(--state-done)",
-                    color: busy ? "var(--text-secondary)" : "var(--accent-fg)",
-                    border: "none",
-                    borderRadius: 8,
-                    fontWeight: 600,
-                    cursor: busy ? "not-allowed" : "pointer"
-                  }}
-                >
-                  {busy ? "Processing..." : "Certify Document"}
-                </button>
-              )}
-              {state?.canReject && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => runAction("reject")}
-                  style={{
-                    width: "100%",
-                    padding: "10px",
-                    backgroundColor: "transparent",
-                    color: "var(--state-failed)",
-                    border: "1px solid var(--state-failed)",
-                    borderRadius: 8,
-                    fontWeight: 600,
-                    cursor: busy ? "not-allowed" : "pointer"
-                  }}
-                >
-                  {busy ? "Processing..." : "Reject"}
-                </button>
-              )}
-              {!state?.canReviewerApprove &&
-                !state?.canAdminApprove &&
-                !state?.canReject && (
-                  <p style={{ fontSize: 13, color: "var(--text-muted)" }}>No further actions available</p>
-                )}
+              ))}
+              {!allowed.length && <Link className="text-sm text-[var(--accent)]" href="/review">Back to review queue →</Link>}
             </div>
           </div>
         </div>
       </div>
+      <dialog ref={confirm} aria-labelledby="confirm-title" className="w-[min(420px,92vw)] !p-5">
+        <h2 className="text-lg font-semibold" id="confirm-title">{decisions[decision].label}?</h2>
+        <p className="mt-3 font-medium">{document.originalFilename}</p>
+        <p className="mt-2 text-sm text-[var(--text-secondary)]">{decisions[decision].note}</p>
+        {decision === "reject" && <p className="mt-3 text-sm"><span className="block text-[var(--text-muted)]">Reason</span>{comment || "Missing coverage details."}</p>}
+        <div className="mt-5 flex flex-wrap justify-end gap-3">
+          <button type="button" className="px-3 py-2" onClick={() => confirm.current?.close()}>Cancel</button>
+          <button
+            type="button" className="action" onClick={() => runAction(decision)}
+            style={decision === "reject" ? { background: "var(--state-failed)" } : undefined}
+          >
+            {decisions[decision].label}
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }

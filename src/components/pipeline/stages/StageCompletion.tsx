@@ -461,7 +461,7 @@ export default function StageCompletion({
         }}
       >
         {/* View Summary — outline */}
-        <button
+        {onViewSummary && <button
           onClick={onViewSummary}
           style={{
             fontFamily: "Inter, sans-serif",
@@ -488,8 +488,8 @@ export default function StageCompletion({
           }}
         >
           <FileText size={16} />
-          View Summary
-        </button>
+          View coverage
+        </button>}
 
         {onAskQuestions && <button
           onClick={onAskQuestions}

@@ -1,110 +1,121 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Loader2 } from "lucide-react";
 import api from "@/lib/api";
 
-export default function MicButton({ onTranscribed }: { onTranscribed: (text: string) => void }) {
-  const [state, setState] = useState<"idle" | "recording" | "transcribing">("idle");
-  const [error, setError] = useState("");
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<BlobPart[]>([]);
+type Phase = "idle" | "requesting" | "recording" | "transcribing";
 
-  const startRecording = async () => {
+function release(stream: MediaStream) {
+  stream.getTracks().forEach(track => track.stop());
+}
+
+export default function MicButton({ onTranscribed, onBusyChange }: {
+  onTranscribed: (text: string) => void;
+  onBusyChange: (busy: boolean) => void;
+}) {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [error, setError] = useState("");
+  const active = useRef<AbortController | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+
+  function cancel() {
+    active.current?.abort();
+    active.current = null;
+    const current = recorder.current;
+    recorder.current = null;
+    if (!current) return;
+    current.onstop = current.ondataavailable = current.onerror = null;
+    if (current.state !== "inactive") current.stop();
+    release(current.stream);
+  }
+
+  useEffect(() => cancel, []);
+
+  function reset() {
+    cancel();
+    setPhase("idle");
+    onBusyChange(false);
+  }
+
+  async function record() {
+    if (active.current) return;
     setError("");
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setError("Voice input is unavailable in this browser. Type the problem instead.");
+      return;
+    }
+    const operation = new AbortController();
+    active.current = operation;
+    const { signal } = operation;
+    setPhase("requesting");
+    onBusyChange(true);
+    let stream: MediaStream | undefined;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      chunksRef.current = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // Permission may be granted after the user closes the dialog.
+      if (signal.aborted) { release(stream); return; }
+      const capture = new MediaRecorder(stream);
+      recorder.current = capture;
+      const chunks: Blob[] = [];
+      capture.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      capture.onerror = () => {
+        setError("Recording interrupted. Try again or type the problem.");
+        reset();
       };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        setState("transcribing");
+      capture.onstop = async () => {
+        release(capture.stream);
+        recorder.current = null;
+        if (signal.aborted) return;
+        setPhase("transcribing");
         try {
-          const formData = new FormData();
-          formData.append("file", blob, "defect-description.webm");
-          const res = await api.post("/defects/voice-translate", formData, {
-            headers: { "Content-Type": "multipart/form-data" },
-          });
-          const text = res.data?.text?.trim();
-          if (text) {
-            onTranscribed(text);
-          } else {
-            setError("Didn't catch that — please try again.");
+          if (!chunks.length) {
+            setError("No audio recorded. Try again.");
+            return;
           }
+          const type = capture.mimeType || chunks[0].type || "audio/webm";
+          const extension = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
+          const data = new FormData();
+          data.append("file", new Blob(chunks, { type }), "defect-description." + extension);
+          const res = await api.post("/defects/voice-translate", data, { signal, timeout: 90_000 });
+          if (signal.aborted) return;
+          const text = res.data?.text?.trim();
+          if (text) onTranscribed(text);
+          else setError("No speech detected. Try again or type the problem.");
         } catch (err: any) {
-          setError(err?.response?.data?.message || "Could not transcribe audio.");
+          if (!signal.aborted) setError(String(err.response?.data?.message || "Could not transcribe the recording."));
         } finally {
-          setState("idle");
+          if (!signal.aborted) reset();
         }
       };
-      mediaRecorderRef.current = recorder;
-      recorder.start();
-      setState("recording");
+      capture.start();
+      setPhase("recording");
     } catch {
-      setError("Microphone access denied or unavailable.");
-      setState("idle");
+      if (stream) release(stream);
+      if (signal.aborted) return;
+      setError("Microphone unavailable. Allow microphone access or type the problem.");
+      reset();
     }
-  };
+  }
 
-  const stopRecording = () => {
-    mediaRecorderRef.current?.stop();
-  };
-
-  const isRecording = state === "recording";
-  const isBusy = state === "transcribing";
-
+  const recording = phase === "recording";
+  const busy = phase === "requesting" || phase === "transcribing";
   return (
-    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-      <button
-        type="button"
-        onClick={isRecording ? stopRecording : startRecording}
-        disabled={isBusy}
-        aria-label={isRecording ? "Stop recording" : "Record defect description"}
-        title={isRecording ? "Stop recording" : isBusy ? "Transcribing..." : "Speak your defect description (any language)"}
-        style={{
-          width: 42,
-          height: 42,
-          borderRadius: "50%",
-          border: "none",
-          cursor: isBusy ? "not-allowed" : "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: isRecording
-            ? "linear-gradient(135deg, var(--state-failed), var(--state-failed))"
-            : "linear-gradient(135deg, var(--accent), var(--accent-hover))",
-          color: "var(--accent-fg)",
-          boxShadow: isRecording ? "0 0 0 5px var(--error-bg)" : "0 0 0 4px var(--accent-soft)",
-          transition: "transform 120ms ease",
-        }}
-        onMouseDown={(e) => (e.currentTarget.style.transform = "scale(0.94)")}
-        onMouseUp={(e) => (e.currentTarget.style.transform = "scale(1)")}
-      >
-        {isBusy ? (
-          <Loader2 size={18} className="animate-spin" />
-        ) : isRecording ? (
-          <Square size={16} />
-        ) : (
-          <Mic size={18} />
-        )}
-      </button>
-      <span
-        style={{
-          fontSize: 10,
-          fontWeight: 600,
-          letterSpacing: "0.02em",
-          color: isRecording ? "var(--state-failed)" : "var(--accent-hover)",
-          whiteSpace: "nowrap",
-        }}
-      >
-        {isRecording ? "Recording…" : isBusy ? "Transcribing…" : "Tap to speak"}
+    <div className="dictation">
+      <span role="status">
+        {recording ? "Recording…" : phase === "requesting" ? "Waiting for permission…" : busy ? "Transcribing…" : null}
       </span>
-      {error && <span style={{ fontSize: 10, color: "var(--state-failed)", maxWidth: 140, textAlign: "right" }}>{error}</span>}
-
+      <button type="button" className={recording ? "recording" : undefined}
+        aria-label={recording ? "Stop recording" : busy ? "Cancel dictation" : "Record defect description"}
+        onClick={() => {
+          if (busy) reset();
+          else if (!recording) void record();
+          else if (recorder.current?.state === "recording") recorder.current.stop();
+        }}>
+        {busy ? <Loader2 size={15} className="animate-spin" /> : recording ? <Square size={13} /> : <Mic size={16} />}
+        {recording ? "Stop" : busy ? "Cancel" : "Dictate"}
+      </button>
+      {error && <p role="alert">{error}</p>}
     </div>
   );
 }

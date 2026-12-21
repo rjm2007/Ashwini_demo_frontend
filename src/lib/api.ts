@@ -20,13 +20,14 @@ declare module "axios" {
 }
 const CACHE_MAX_AGE_MS = 5 * 60_000; // never show anything older than this
 const REVALIDATE_AFTER_MS = 5_000; // refresh in the background when older than this
-const NEVER_CACHE = [/^\/auth\//, /\/events$/, /\/file$/, /\/pdf-url$/];
+const NEVER_CACHE = [/^\/auth\//, /\/events$/, /\/file$/, /\/pdf-url$/, /^\/app-settings\//, /^\/defects\//];
 const cache = new Map<string, { at: number; res: AxiosResponse }>();
 const inflight = new Map<string, Promise<AxiosResponse>>();
 const network = axios.getAdapter(axios.defaults.adapter);
 
 export function clearApiCache() {
   cache.clear();
+  inflight.clear();
 }
 
 function cacheKey(config: InternalAxiosRequestConfig) {
@@ -39,10 +40,11 @@ function fetchAndStore(key: string, config: InternalAxiosRequestConfig) {
   if (running) return running;
   const p = network(config)
     .then((res) => {
-      cache.set(key, { at: Date.now(), res });
+      // A write or an explicit refresh may have invalidated this request in flight.
+      if (inflight.get(key) === p) cache.set(key, { at: Date.now(), res });
       return res;
     })
-    .finally(() => inflight.delete(key));
+    .finally(() => { if (inflight.get(key) === p) inflight.delete(key); });
   inflight.set(key, p);
   return p;
 }
@@ -51,18 +53,24 @@ api.defaults.adapter = async (config) => {
   const method = (config.method || "get").toLowerCase();
   if (method !== "get") {
     const res = await network(config);
-    cache.clear();
+    clearApiCache();
     return res;
   }
   const url = config.url || "";
-  if (config.fresh || config.responseType === "arraybuffer" || NEVER_CACHE.some((r) => r.test(url))) {
+  if (config.responseType === "arraybuffer" || NEVER_CACHE.some((r) => r.test(url))) {
     return network(config);
   }
   const key = cacheKey(config);
+  if (config.fresh) {
+    cache.delete(key);
+    inflight.delete(key);
+  }
   const hit = cache.get(key);
   const age = hit ? Date.now() - hit.at : Infinity;
   if (hit && age < CACHE_MAX_AGE_MS) {
-    if (age > REVALIDATE_AFTER_MS) fetchAndStore(key, config).catch(() => cache.delete(key));
+    if (age > REVALIDATE_AFTER_MS) fetchAndStore(key, config).catch(() => {
+      if (cache.get(key) === hit) cache.delete(key);
+    });
     return { ...hit.res, config };
   }
   return fetchAndStore(key, config);
@@ -99,8 +107,15 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (typeof window !== "undefined" && error?.response?.status === 401) {
-      window.location.href = "/";
+    if (typeof window !== "undefined" && error?.response?.status === 401 && error.config?.url !== "/auth/login") {
+      // Ignore a late 401 from an earlier session. Login errors belong to the form.
+      const token = localStorage.getItem("token");
+      if (token && error.config?.headers?.Authorization === `Bearer ${token}`) {
+        clearApiCache();
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        window.location.replace("/");
+      }
     }
     return Promise.reject(error);
   }
@@ -138,30 +153,31 @@ export const sendChatMessage = (
   context?: QueryContext | Record<string, unknown>
 ) => {
   if (!documentId?.trim()) return Promise.reject(new Error("Choose a warranty first"));
-  return api.post(`/query/sessions/${sessionId}/messages`, { content, documentId, context });
+  return api.post(`/query/sessions/${sessionId}/messages`, { content, documentId, context }, { timeout: 150_000 });
 };
 
 export const getDocumentCost = (docId: string) => api.get(`/cost/document/${docId}`);
 export const getDailyCost = () => api.get("/cost/daily");
 
 export const getEligibleDefectDocuments = () =>
-  api.get<EligibleVehicleGroup[]>("/defects/eligible-documents");
+  api.get<EligibleVehicleGroup[]>("/defects/eligible-documents", { timeout: 30_000 });
 
 /** "Can't find your vehicle?" — is this make/model/year certified, waiting, or missing? */
 export const checkVehicleAvailability = (make: string, model: string, year: string) =>
-  api.get<VehicleAvailability>("/defects/availability", { params: { make, model, year } });
+  api.get<VehicleAvailability>("/defects/availability", { timeout: 30_000, params: { make, model, year } });
 
 export const getAnalyticsOverview = (fresh = false) => api.get("/analytics/overview", { fresh });
 
-export const listDefects = () => api.get("/defects");
+export const listDefects = (fresh = false) => api.get<Defect[]>("/defects", { fresh });
 export const getDefects = listDefects;
-export const getDefect = (id: string) => api.get(`/defects/${id}`);
+export const getDefect = (id: string) => api.get<Defect>(`/defects/${id}`, { timeout: 30_000 });
 export const createDefect = (documentId: string, reportedDefect: string, purchaseDate?: string, currentMileage?: number) =>
-  api.post("/defects", { documentId, reportedDefect, purchaseDate, currentMileage });
-export const addDefectMessage = (id: string, content: string) => api.post(`/defects/${id}/messages`, { content });
+  // Allow for the API’s 120-second answer limit plus transfer time.
+  api.post("/defects", { documentId, reportedDefect, purchaseDate, currentMileage }, { timeout: 150_000 });
+export const addDefectMessage = (id: string, content: string) => api.post<DefectMessage>(`/defects/${id}/messages`, { content }, { timeout: 150_000 });
 export const sendDefectMessage = addDefectMessage;
 
-export const listApiKeys = () => api.get<ApiKeyStatus[]>("/app-settings/api-keys");
+export const listApiKeys = () => api.get<ApiKeyStatus[]>("/app-settings/api-keys", { timeout: 30_000 });
 export const saveApiKey = (key: string, value: string) =>
   api.put<ApiKeyStatus>(`/app-settings/api-keys/${key}`, { value });
 export const clearApiKey = (key: string) => api.delete<ApiKeyStatus>(`/app-settings/api-keys/${key}`);

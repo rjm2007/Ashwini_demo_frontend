@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Menu, Search, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import ThemeSwitch from "./ThemeSwitch";
+import WorkspaceGuide from "./WorkspaceGuide";
 import { navigation } from "./Sidebar";
 
 const details: Record<string, string> = {
@@ -13,11 +15,13 @@ const details: Record<string, string> = {
 
 export default function Topbar({ openMenu }: { openMenu: () => void }) {
   const { user } = useAuth();
-  const [, route, id] = usePathname().split("/");
+  const pathname = usePathname();
+  const [, route, id] = pathname.split("/");
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
+  const [isMac, setIsMac] = useState(false);
   const groups = navigation(user?.role);
   const items = groups.flatMap(g => g.items);
   const group = groups.find(g => g.items.some(i => i.href === "/" + route));
@@ -30,11 +34,17 @@ export default function Topbar({ openMenu }: { openMenu: () => void }) {
     dialog.current?.showModal();
     dialog.current?.querySelector("input")?.focus();
   }
+  useEffect(() => { dialog.current?.close(); }, [pathname]);
   useEffect(() => {
+    setIsMac(/Mac|iPhone|iPad/.test(navigator.platform));
     function shortcut(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
+      if ((e.metaKey || e.ctrlKey) && !e.isComposing && e.key.toLowerCase() === "k") {
+        if (!dialog.current?.open && document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
         e.preventDefault();
-        openSearch();
+        if (!e.repeat) {
+          if (dialog.current?.open) dialog.current.close();
+          else openSearch();
+        }
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -43,18 +53,22 @@ export default function Topbar({ openMenu }: { openMenu: () => void }) {
   useEffect(() => {
     if (dialog.current?.open) document.getElementById("option-" + index)?.scrollIntoView({ block: "nearest" });
   }, [index, query]);
-  const name = user?.email?.split("@")[0] || "";
+  const name = typeof user?.email === "string" ? user.email.split("@")[0] : "";
+  const roleLabel = user?.role === "user" ? "Driver" : user?.role;
+  const showName = name && name.toLowerCase() !== roleLabel?.toLowerCase();
   return <header className="topbar">
-    <button className="icon-button menu-trigger" aria-label="Open navigation" onClick={openMenu}><Menu size={20} /></button>
+    <button className="icon-button menu-trigger" aria-label="Open navigation" aria-haspopup="dialog" onClick={openMenu}><Menu size={20} /></button>
     <nav aria-label="Breadcrumb">
       {id && details[route] ? <><Link href={"/" + route}>{title}</Link><ChevronRight size={14} />{details[route]}</> : <>{group && <span className="crumb-group">{group.label}<ChevronRight size={14} /></span>}{title}</>}
     </nav>
-    <button className="search-trigger" aria-label="Search pages" onClick={openSearch}>
-      <Search size={16} /><span>Search pages</span><kbd>⌘ K</kbd>
+    <button className="search-trigger" aria-label="Search pages" aria-keyshortcuts="Meta+k Control+k" aria-haspopup="dialog" onClick={openSearch}>
+      <Search size={16} /><span>Search pages</span><kbd>{isMac ? "⌘ K" : "Ctrl K"}</kbd>
     </button>
+    <WorkspaceGuide route={route} detail={!!id} role={user?.role} />
+    <ThemeSwitch />
     <div className="account" title={user?.email} aria-label={`Signed in as ${user?.email ?? name}`}>
       <span className="avatar">{(name || user?.role || "•").slice(0, 2).toUpperCase()}</span>
-      <span className="account-name">{name}<small>{user?.role === "user" ? "Driver" : user?.role}</small></span>
+      <span className="account-name">{showName ? <>{name}<small>{roleLabel}</small></> : <span className="capitalize">{roleLabel}</span>}</span>
     </div>
     <dialog className="palette" ref={dialog} aria-label="Search pages"
       onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
@@ -65,7 +79,7 @@ export default function Topbar({ openMenu }: { openMenu: () => void }) {
           placeholder="Go to a page…" value={query}
           onChange={e => { setQuery(e.target.value); setIndex(0); }}
           onKeyDown={e => {
-            if (!results.length) return;
+            if (!results.length || e.nativeEvent.isComposing) return;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               setIndex((index + results.length + (e.key === "ArrowUp" ? -1 : 1)) % results.length);

@@ -18,29 +18,31 @@
 /* Pacific Crossing */
 :root {
   color-scheme: dark;
-  --bg-page: #0a101b;
-  --bg-surface: #111a28;
-  --bg-raised: #172131;
-  --bg-sunk: #0b1321;
-  --bg-hover: #22324b;
+  --bg-page: #111519;
+  --bg-surface: #191e24;
+  --bg-raised: #222930;
+  --bg-sunk: #13181e;
+  --bg-hover: #303942;
   --bg-selected: #97bad010;
-  --bg-sidebar: #0d1522;
+  --bg-sidebar: #151a20;
+  --avatar: #354251;
+  --segment: #374452;
   --bg-sidebar-hover: var(--bg-raised);
   --bg-sidebar-active: var(--accent-soft);
   --bg-panel: var(--bg-surface);
   --bg-primary: var(--bg-hover);
-  --border: #263244;
-  --border-strong: #43546d;
-  --border-field: #556982;
+  --border: #30373f;
+  --border-strong: #4c5864;
+  --border-field: #687787;
   --border-accent: #ff815875;
-  --border-sidebar: #263244;
+  --border-sidebar: #30373f;
   --text-primary: #f4f6fa;
-  --text-secondary: #cbd5e3;
-  --text-muted: #a6b2c6;
+  --text-secondary: #d4dbe2;
+  --text-muted: #acb8c4;
   --text-inverse: #1c1010;
   --text-sidebar: var(--text-secondary);
   --text-sidebar-active: var(--accent-hover);
-  --text-sidebar-dim: #93a3ba;
+  --text-sidebar-dim: #a4b1bc;
 
   --accent: #ff8158;
   --accent-hover: #ff9a78;
@@ -102,8 +104,8 @@
   --depot: #101729;
   --r-sm: 5px;
   --r-md: 7px;
-  --r-lg: 11px;
-  --r-xl: 15px;
+  --r-lg: 9px;
+  --r-xl: 12px;
   --r-pill: 999px;
   --ease-out: cubic-bezier(.23, .82, .25, 1);
   --ease-in-out: cubic-bezier(.65, 0, .35, 1);
@@ -113,11 +115,65 @@
   --topbar-height: 62px;
   --gutter: clamp(16px, 2.5vw, 40px);
 }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-page: #f6f7f8;
+  --bg-surface: #fff;
+  --bg-sidebar: #fcfcfb;
+  --bg-raised: #f1f3f5;
+  --bg-sunk: #fcfcfd;
+  --bg-hover: #e8ecf0;
+  --bg-selected: #f5f7fa;
+  --avatar: #e7ebef;
+  --segment: #e6ebef;
+  --border: #dce1e5;
+  --border-sidebar: #dce1e5;
+  --border-strong: #a8b2be;
+  --border-field: #8895a4;
+  --border-accent: #d2775a;
+  --text-primary: #171f28;
+  --text-secondary: #374554;
+  --text-muted: #556372;
+  --text-sidebar-dim: #5b6875;
+  --text-inverse: #fff;
+  --accent: #b53d19;
+  --accent-hover: #973212;
+  --accent-press: #84290f;
+  --accent-soft: #fff0e9;
+  --accent-dim: #fdf5f0;
+  --info: #215e9b;
+  --info-bg: #e7f1fb;
+  --state-done: #087357;
+  --state-failed: #af2738;
+  --state-idle: #4d6071;
+  --warning: #8a5101;
+  --warning-bg: #fff2da;
+  --success-bg: #e4f5ed;
+  --error-bg: #ffebed;
+  --neu-bg: #ecf0f4;
+  --cat-coverage: #385477;
+  --cat-vehicle: #265aa1;
+  --cat-claims: #76480b;
+  --cat-terms: #7e408d;
+  --cat-emissions: #116767;
+  --highlight-top: inset 0 1px 0 #fff9;
+  --shadow-xs: 0 1px 2px #101c2e08;
+  --shadow-sm: 0 2px 8px #101c2e0c;
+  --shadow-md: 0 8px 26px #101c2e14;
+  --shadow-lg: 0 20px 64px #101c2e29;
+  --shadow-accent: 0 2px 7px #9a3d1818;
+  --sky-glass: #fffffff2;
+  --sky-glass-br: var(--border);
+}
+[data-theme=light] dialog::backdrop { background: #14213361; }
+.scenic-control { color: #fff; }
 body { margin: 0; background: var(--bg-page); color: var(--text-primary); font: 430 14px/1.5 Inter, sans-serif; letter-spacing: -.016em; }
 .mono, code, kbd { font-family: 'IBM Plex Mono', monospace; }
 .tnum { font-variant-numeric: tabular-nums; }
 a { color: inherit; text-decoration: none; }
-::selection { background: #ff815845; color: white; }
+::selection { background: var(--accent); color: var(--accent-fg); }
+.appearance > span:last-child, [data-theme=light] .appearance > span:first-child { display: none; }
+[data-theme=light] .appearance > span:last-child { display: block; }
 input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
 button:disabled { cursor: not-allowed; }
 *:focus-visible { outline: 2px solid var(--accent-ring) !important; outline-offset: 3px; }
@@ -160,7 +216,7 @@ button:disabled { cursor: not-allowed; }
     scroll-behavior: auto !important;
   }
 }
-.brand { display: inline-flex; align-items: center; gap: 10px; line-height: 1; font-size: 28px; font-weight: 825; font-style: italic; letter-spacing: -.079em; color: #fff8ec; }
+.brand { display: inline-flex; align-items: center; gap: 10px; line-height: 1; font-size: 28px; font-weight: 825; font-style: italic; letter-spacing: -.079em; color: var(--text-primary); }
 .brand svg { width: 1.24em; height: 1.1em; color: var(--accent); }
 .kicker { display: flex; gap: 10px; align-items: center; color: var(--text-primary); }
 .kicker::before { content: ""; width: 28px; height: 2px; background: var(--accent); }

@@ -302,12 +302,12 @@ export function createPainter(context: CanvasRenderingContext2D, truck: HTMLImag
     const width = smallDash
       ? min(1190, 1440 / wide)
       : loginWide
-        ? min(803, 2570 / wide)
+        ? min(1150, 1940 / wide)
         : login
           ? min(1190, 1450 / wide)
           : min(776, 2580 / wide);
     const x =
-      (loginWide ? 68 : login || smallDash ? 720 - width / 2 : 1370 - width) + sin(t * 0.53) * 14;
+      (login || smallDash ? 720 - width / 2 : 1370 - width) + sin(t * 0.53) * 14;
     c.save();
     c.translate(x, smallDash ? 685 : 722);
     c.scale(1, sx / sy);

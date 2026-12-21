@@ -4,16 +4,16 @@
   background: var(--border); overflow: hidden;
 }
 .report-filters button {
-  display: flex; flex-direction: column; gap: 6px; justify-content: flex-start;
+  display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-direction: row-reverse;
   background: var(--bg-surface); color: var(--text-secondary);
-  padding: 16px 20px; font-size: 13px; text-align: left; min-width: 0;
+  padding: 14px 16px; font-size: 13px; text-align: left; min-width: 0;
 }
 .report-filters button:hover { background: var(--bg-raised); }
 .report-filters button[aria-pressed=true] {
   background: var(--bg-raised); box-shadow: inset 0 -2px var(--accent); color: var(--text-primary);
 }
 .report-filters button:focus-visible { outline-offset: -3px; }
-.report-filters strong { font-size: 25px; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; color: var(--text-primary); }
+.report-filters strong { font-size: 19px; font-weight: 610; line-height: 1.2; letter-spacing: -.03em; color: var(--text-primary); }
 .report-filters button span { display: flex; align-items: baseline; gap: 7px; text-wrap: balance; }
 .report-filters .status-point { align-self: flex-start; margin-top: .48em; }
 .report-row { display: flex; align-items: center; text-align: left; gap: 18px; padding: 15px 20px; min-width: 0; }
@@ -30,13 +30,6 @@
 .report-row small { display: block; margin-top: 3px; }
 .report-row .decision-chip { width: min(242px, 28%); }
 .report-row > svg:last-child { color: var(--text-muted); }
-.report { width: min(530px, 95vw); max-height: 92dvh; }
-.report-body { padding: clamp(16px,2vw,28px); }
-.report-body input, .report-body select, .report-body button { min-height: 40px; }
-.report-body select { text-overflow: ellipsis; }
-.report-body * { min-width: 0; }
-.report-body .check-vehicle { display: grid !important; grid-template-columns: 1fr 1fr; }
-.check-vehicle button { justify-content: center; }
 .defect-detail { padding: 0 var(--gutter) 26px; max-width: 1660px; margin: auto; }
 .back-link { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text-secondary); height: 58px; }
 .decision-layout { display: grid; grid-template-columns: minmax(0,1.55fr) minmax(0,1fr); gap: 18px; overflow-wrap: anywhere; }
@@ -80,10 +73,132 @@
   .report-row .decision-chip { grid-column: 1; width: auto; }
   .report-row > svg:last-child { grid-column: 2; grid-row: 1; justify-self: end; }
   .report-row > div { grid-column: 1 / -1; padding-right: 18px; grid-row: 1; }
-  .report-body input, .report-body select, .report-body textarea { font-size: 16px !important; }
-  .report-body button { min-height: 44px; }
   .verdict { grid-template-columns: 1fr; }
   .verdict-truck { display: none; }
-  .report-filters button { font-size: 12px; gap: 5px; }
+  .report-filters button { font-size: 12px; gap: 5px; flex-direction: column; align-items: start; justify-content: start; }
   .reports .library-tools { padding: 12px; }
+}
+
+/* Keep the submit action visible when a lookup or the on-screen keyboard reduces available space. */
+dialog.report {
+  --inset: 26px;
+  width: min(560px, calc(100% - 32px)); max-width: none;
+  max-height: min(94dvh, calc(100dvh - 32px)); margin: auto;
+  overflow: hidden; border-radius: 14px; color: var(--text-primary);
+}
+.report[open] { display: flex; flex-direction: column; }
+.report::backdrop { background: #030814bd; }
+.report header, .report-actions, .picker-heading, .dictation, .vehicle-results > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.report header {
+  padding: 13px var(--inset); border-bottom: 1px solid var(--border); flex: none;
+}
+.report h2 { font-size: 20px; letter-spacing: -.032em; font-weight: 610; }
+.report h2:focus-visible { outline: none !important; }
+.report header .icon-button { margin-right: -8px; }
+.report-body { scroll-padding-block: 12px; overflow-y: auto; overscroll-behavior: contain; padding: 17px var(--inset) 23px; min-height: 0; }
+.report-body * { min-width: 0; }
+.report-body, .report footer { overflow-wrap: anywhere; }
+.report-body label, .report-body legend, .picker-heading > span {
+  display: block; font-size: 13.5px; font-weight: 540; color: var(--text-primary);
+}
+.report-body label + :is(input,select,.issue-editor,.mileage-field) { margin-top: 7px; }
+.report-body :is(input,select,textarea), .issue-editor {
+  display: block; width: 100%; min-height: 43px; padding: 10px 12px; box-sizing: border-box;
+  color: var(--text-primary); font-size: 14px; font-weight: 430; line-height: 1.5;
+  background: var(--bg-sunk); border: 1px solid var(--border-strong); border-radius: 8px;
+}
+.report-body select { text-overflow: ellipsis; cursor: pointer; }
+.report-body select:invalid, .report-body select:disabled { color: var(--text-muted); }
+.report-body select:disabled { cursor: default; }
+.report-body option { color: var(--text-primary); }
+.report-body :is(select,input):focus, .issue-editor:focus-within {
+  border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); outline: none !important;
+}
+.report-body :is(select,input)[aria-invalid=true], .issue-editor:has([aria-invalid=true]) { border-color: var(--state-failed); }
+.report-body p[role=alert] { font-size: 12.5px; margin-top: 6px; color: var(--state-failed); }
+.picker-heading { min-height: 32px; margin-bottom: 4px; }
+.picker-heading button, .vehicle-results a { font-size: 12.5px; font-weight: 510; color: var(--accent-hover); min-height: 32px; }
+.picker-heading button:hover, .vehicle-results a:hover { text-decoration: underline; }
+.vehicle-select, .vin-select, .mileage-field { position: relative; }
+.vehicle-select svg, .vin-select svg, .mileage-field span { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-muted); }
+.vehicle-select svg:first-child { left: 13px; }
+.vehicle-select svg:last-child, .vin-select svg, .mileage-field span { right: 13px; }
+.vehicle-select select { padding-inline: 40px 36px; appearance: none; }
+.vehicle-note { margin-top: 6px; font-size: 12.5px; color: var(--text-muted); }
+.vin-field { margin-top: 14px; }
+.vin-select { margin-top: 7px; }
+.vin-select select { appearance: none; padding-right: 36px; }
+.vehicle-results button { flex-shrink: 0; white-space: nowrap; }
+.vehicle-lookup { padding: 12px 14px; border: 1px solid var(--border); background: var(--bg-raised); border-radius: 8px; }
+.vehicle-lookup p, .report-limits p { font-size: 13px; color: var(--text-secondary); }
+.lookup-fields { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 10px; }
+.lookup-fields label { font-weight: 490; font-size: 12px; }
+.lookup-fields label span { color: var(--text-muted); }
+.lookup-fields input { margin-top: 5px; padding-inline: 9px; }
+.lookup-fields .secondary { min-height: 43px; padding-inline: 10px; }
+.vehicle-results { display: grid; gap: 8px; margin-top: 12px; }
+.vehicle-results strong { font-weight: 550; }
+.vehicle-results small { display: block; font-size: 12px; color: var(--text-muted); }
+#defect-form { margin-top: 20px; }
+.issue-editor { padding: 0; overflow: hidden; }
+.report-body .issue-editor textarea {
+  border-radius: 0; border: 0; padding: 11px 13px 0; background: transparent;
+  resize: vertical; min-height: 78px; max-height: 28dvh; outline: none !important;
+}
+.dictation { flex-wrap: wrap; padding: 0 7px 6px 13px; gap: 3px 7px; font-size: 12.5px; }
+.dictation span { color: var(--text-muted); }
+.dictation button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; min-height: 34px;
+  border-radius: 5px; font-size: 13px; font-weight: 530; color: var(--text-secondary); }
+.dictation button:hover { color: var(--text-primary); background: var(--bg-hover); }
+.dictation .recording { background: var(--error-bg); color: var(--state-failed); }
+.dictation p[role=alert] { width: 100%; margin: 0 0 3px; }
+.report-limits { margin-top: 21px; width: 100%; }
+.report-limits legend span { color: var(--text-muted); font-size: 12px; font-weight: 450; margin-left: 5px; }
+.report-limits p { color: var(--text-muted); margin-top: 3px; }
+.limit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.limit-fields label { color: var(--text-secondary); font-size: 13px; }
+.mileage-field input { padding-right: 38px; }
+.mileage-field span { font-size: 13px; }
+.report footer { padding: 15px var(--inset); border-top: 1px solid var(--border); flex: none; }
+.report footer .notice { display: flex; gap: 8px; margin-bottom: 10px; max-height: 15dvh; overflow: auto; }
+.report footer .notice svg { flex-shrink: 0; margin-top: 2px; }
+.report-actions { justify-content: flex-end; }
+.report .secondary {
+  display: inline-flex; justify-content: center; align-items: center; gap: 6px; border: 1px solid var(--border-strong);
+  color: var(--text-secondary); font-size: 13px; padding: 9px 15px; border-radius: 7px; font-weight: 550;
+}
+.report .secondary:hover:enabled { background: var(--bg-hover); color: var(--text-primary); }
+.report .secondary:disabled { opacity: .65; }
+.report-actions button { min-height: 42px; }
+.report-actions .action { min-width: 144px; }
+@media (max-width: 590px) {
+  dialog.report { --inset: 18px; width: 100%; margin: auto 0 0; max-height: calc(100dvh - env(safe-area-inset-top) - 10px);
+    border-radius: 16px 16px 0 0; border-bottom: none; }
+  .report header { padding-block: 9px; }
+  .report-body { padding-block: 10px 20px; }
+  .report-body :is(input,select,textarea) { font-size: 16px; }
+  .report-body input[type=date] { padding-inline: 8px; height: 46px; }
+  .report-body .issue-editor textarea { resize: none; }
+  .picker-heading button, .dictation button { min-height: 38px; }
+  .lookup-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lookup-fields .secondary { min-height: 46px; }
+  .limit-fields { gap: 10px; }
+  .report footer { padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
+  .report-actions button { min-height: 45px; font-size: 14px; }
+  .report-actions .action { flex: 1; }
+}
+@media (max-width: 380px) {
+  .limit-fields { grid-template-columns: minmax(0, 1fr); }
+  .picker-heading button { font-size: 12px; }
+}
+@media (max-height: 520px) {
+  dialog.report { max-height: 100dvh; }
+  .report header, .report footer { padding-block: 6px; }
+  .report h2 { font-size: 17px; }
+}
+@media (max-width: 680px) {
+  .reports .file-search input, .thread textarea { font-size: 16px !important; }
+  .thread button[aria-label="Send message"] { min-width: 40px; min-height: 40px; }
 }

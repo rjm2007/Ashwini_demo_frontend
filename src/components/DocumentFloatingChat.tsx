@@ -62,7 +62,8 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
   );
 
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    const pane = scrollRef.current;
+    if (pane) pane.scrollTop = pane.scrollHeight;
   }, [messages, sending, opened, chatError]);
 
   useEffect(() => {
@@ -79,13 +80,15 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
             return;
           }
         } catch (err: any) {
-          if (err.response?.status !== 404) throw err;
+          if (![403, 404].includes(err.response?.status)) throw err;
+          clearSession(docId);
         }
       }
       if (cancelled) return;
       const res = await createChatSession(filename);
       const newId = res.data?.id ?? res.data?.sessionId;
-      if (!cancelled && newId) {
+      if (!newId) throw new Error("Session unavailable");
+      if (!cancelled) {
         storeSession(docId, newId);
         setSessionId(newId);
       }
@@ -103,10 +106,9 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
     setContext({});
     const res = await createChatSession(filename);
     const newId = res.data?.id ?? res.data?.sessionId;
-    if (newId) {
-      storeSession(docId, newId);
-      setSessionId(newId);
-    }
+    if (!newId) throw new Error("Session unavailable");
+    storeSession(docId, newId);
+    setSessionId(newId);
   };
 
   const onSend = async (text: string) => {
@@ -145,7 +147,7 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
       onSendMessage={onSend}
       disabled={!sessionId || sending}
       messages={
-        <div ref={scrollRef} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div role="log" aria-label="Warranty messages" ref={scrollRef} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button
               disabled={sending || (!sessionId && !chatError)}
@@ -160,7 +162,7 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
                 cursor: "pointer",
               }}
             >
-              New conversation
+              {!sessionId && chatError ? "Retry" : "New conversation"}
             </button>
           </div>
 

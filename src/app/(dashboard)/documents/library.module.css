@@ -1,0 +1,18 @@
+/* Keep all the filter controls visible on phones, including staff archives. */
+@media (max-width: 480px) {
+  :global(.document-library) div.filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+  }
+  :global(.document-library) div.filters button {
+    min-height: 38px;
+    padding: 6px 3px;
+  }
+  :global(.document-library) div.filters:has(button:nth-child(5)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .filters:has(button:nth-child(5)) button { grid-column: span 3; }
+  .filters:has(button:nth-child(5)) button:first-child { grid-column: span 1; }
+  .filters:has(button:nth-child(5)) button:nth-child(2) { grid-column: span 2; }
+}

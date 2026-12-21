@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Save,
   Loader2,
@@ -76,6 +76,7 @@ function SourcePill({ source }: { source: ApiKeyStatus["source"] }) {
 function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next: ApiKeyStatus) => void }) {
   const [value, setValue] = useState("");
   const [reveal, setReveal] = useState(false);
+  const confirmRemoval = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState<"save" | "test" | "clear" | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
@@ -98,7 +99,7 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
 
   const onSave = () =>
     run("save", async () => {
-      const res = await saveApiKey(status.key, value);
+      const res = await saveApiKey(status.key, value.trim());
       onChanged(res.data);
       setValue("");
       setReveal(false);
@@ -123,7 +124,8 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
       const res = await clearApiKey(status.key);
       onChanged(res.data);
       setValue("");
-      setFeedback({ kind: "info", message: "Removed. This key now falls back to the server environment." });
+      setReveal(false);
+      setFeedback({ kind: "info", message: res.data.configured ? "Saved value removed. The server value is now in use." : "Saved value removed. This provider has no configured key." });
     });
 
   const canSave = busy === null && value.trim().length > 0;
@@ -186,7 +188,8 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
             aria-label={status.label}
             type={status.isSecret && !reveal ? "password" : "text"}
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            readOnly={busy !== null}
+            onChange={(e) => { setValue(e.target.value); setFeedback(null); }}
             placeholder={status.configured ? "Enter a new value to replace it" : "Paste the key here"}
             autoComplete="off"
             spellCheck={false}
@@ -279,7 +282,7 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
         {status.source === "database" && (
           <button
             type="button"
-            onClick={onClear}
+            onClick={() => confirmRemoval.current?.showModal()}
             disabled={busy !== null}
             title="Remove the saved value and fall back to the server environment"
             style={{
@@ -303,8 +306,17 @@ function KeyCard({ status, onChanged }: { status: ApiKeyStatus; onChanged: (next
         )}
       </div>
 
+      <dialog ref={confirmRemoval} className="m-auto w-[min(400px,92vw)] p-5" aria-label="Remove saved key">
+        <h2 className="text-base font-semibold">Remove {status.label}?</h2>
+        <p className="my-4 text-sm text-[var(--text-secondary)]">This deletes the saved value. If the server has no fallback key, features that use this provider may stop working.</p>
+        <div className="flex flex-wrap justify-end gap-3">
+          <button type="button" className="p-2" onClick={() => confirmRemoval.current?.close()}>Cancel</button>
+          <button type="button" className="action" onClick={() => { confirmRemoval.current?.close(); void onClear(); }}>Remove key</button>
+        </div>
+      </dialog>
+
       {feedback && (
-        <div
+        <div role={feedback.kind === "error" ? "alert" : "status"}
           style={{
             marginTop: 12,
             display: "flex",
@@ -440,22 +452,31 @@ function SummaryPanel({ keys }: { keys: ApiKeyStatus[] }) {
 
 export default function ApiKeysPage() {
   const { user } = useAuth();
+  const [attempt, setAttempt] = useState(0);
   const [keys, setKeys] = useState<ApiKeyStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (user?.role !== "admin") return;
+    let active = true;
+    setLoading(true);
+    setError("");
     listApiKeys()
-      .then((res) => setKeys(res.data || []))
+      .then((res) => {
+        if (!Array.isArray(res.data)) throw new Error("Invalid provider list");
+        if (active) setKeys(res.data);
+      })
       .catch((err) =>
-        setError(
+        active && setError(
           String(err?.response?.data?.message || (err?.response?.status === 403
             ? "API keys can only be managed by an admin."
             : "Could not load API keys from the server."))
         )
       )
-      .finally(() => setLoading(false));
-  }, []);
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [attempt, user?.role]);
 
   const onChanged = (next: ApiKeyStatus) => setKeys((prev) => prev.map((k) => (k.key === next.key ? next : k)));
 
@@ -472,7 +493,7 @@ export default function ApiKeysPage() {
   }
 
   return (
-    <div style={{ maxWidth: 1400, margin: "0 auto" }}>
+    <div style={{ maxWidth: 1400, margin: "0 auto", overflowWrap: "anywhere" }}>
       <BandHeader title="API keys" subtitle="Saved keys are encrypted and masked." />
       <div className="library">
       {loading && (
@@ -496,7 +517,7 @@ export default function ApiKeysPage() {
             maxWidth: 520,
           }}
         >
-          <AlertCircle size={14} /> {error}
+          <AlertCircle size={14} /> {error} <button className="underline" onClick={() => setAttempt(n => n + 1)}>Retry</button>
         </div>
       )}
 

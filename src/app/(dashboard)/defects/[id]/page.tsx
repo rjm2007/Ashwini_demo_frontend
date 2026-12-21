@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, MessagesSquare, Truck } from "lucide-react";
@@ -78,16 +78,22 @@ export default function DefectThreadPage() {
 function Report({ id }: { id: string }) {
   const [defect, setDefect] = useState<Defect | null>(null);
   const [error, setError] = useState("");
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const seq = ++request.current;
     try {
       const res = await getDefect(id);
+      if (seq !== request.current) return;
+      if (!res.data?.id) throw new Error("Invalid report");
       setDefect(res.data);
       setError("");
     } catch (err: any) {
+      if (seq !== request.current) return;
+      if ([403, 404].includes(err?.response?.status)) setDefect(null);
       setError(String(err.response?.data?.message || "Could not load the decision."));
     }
   }, [id]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); return () => { request.current++; }; }, [refresh]);
   return <div className="defect-detail">
     <Link className="back-link" href="/defects"><ArrowLeft size={16} /> All defects</Link>
     {error && <div role="alert" className="notice">{error} <button className="underline" onClick={refresh}>Retry</button></div>}

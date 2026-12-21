@@ -36,6 +36,7 @@ export function FloatingAiAssistant({ triggerRef, messages, onOpen, onSendMessag
       <MessageSquare size={20} />Ask Fixyee
     </button>
     <dialog ref={dialog} className="analyst" aria-label={headerLabel}
+      onClose={() => triggerRef?.current?.focus({ preventScroll: true })}
       onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
       <div className="analyst-panel">
         <header>
@@ -47,7 +48,7 @@ export function FloatingAiAssistant({ triggerRef, messages, onOpen, onSendMessag
         </header>
         {messages}
         <footer>
-          <textarea aria-label="Ask a warranty question" rows={2} readOnly={disabled} value={message}
+          <textarea className="max-sm:text-base" aria-label="Ask a warranty question" rows={2} readOnly={disabled} value={message}
             placeholder="Ask about coverage or limits…" onChange={e => setMessage(e.target.value)}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

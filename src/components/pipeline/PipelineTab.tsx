@@ -80,7 +80,7 @@ export default function PipelineTab({
           <h3 className="font-semibold mb-3">{displayStage?.label}</h3>
           <p>{displayStage?.status}</p>
           {displayStage?.subSteps.map(step => <p className="mt-2" key={step.id}>{step.step_label} · {step.status}</p>)}
-          {processingStatus === "processing_complete" && <button className="action mt-4" onClick={onViewSummary}>View coverage</button>}
+          {processingStatus === "processing_complete" && onViewSummary && <button className="action mt-4" onClick={onViewSummary}>View coverage</button>}
         </section>
       ) : <StageCanvas
         activeStage={displayStage}

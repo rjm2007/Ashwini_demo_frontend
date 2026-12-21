@@ -29,8 +29,8 @@ type ZoneState = "idle" | "selected" | "uploading" | "success" | "error" | "dupl
 type DuplicateInfo = {
   message: string;
   duplicateOf?: {
-    documentId: string;
-    filename?: string;
+    documentId?: string | null;
+    filename?: string | null;
     make?: string | null;
     model?: string | null;
     year?: number | string | null;
@@ -47,6 +47,12 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
   const [dragHover, setDragHover] = useState(false);
   const [duplicate, setDuplicate] = useState<DuplicateInfo | null>(null);
 
+  const match = duplicate?.duplicateOf;
+  const staff = !!duplicate && isStaffUser();
+  const vehicle = [match?.year, match?.make, match?.model].filter(Boolean).join(" ");
+  const matchLabel = [vehicle || (staff && match?.filename), match?.status?.replace(/_/g, " ")]
+    .filter(Boolean).join(" · ");
+
   const reset = () => {
     setFile(null);
     setDocumentId(null);
@@ -57,18 +63,28 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
     if (inputRef.current) inputRef.current.value = "";
   };
 
-  const pickFile = (next?: File | null) => {
-    if (!next) return;
+  const pickFile = (files?: FileList | null) => {
+    if (!files?.length) return;
+    // FileList is live, so read the file and count before clearing the input.
+    const next = files[0];
+    const validationError =
+      files.length > 1 ? "Choose one PDF at a time." :
+      next.type !== "application/pdf" ? "Choose a PDF file." :
+      !next.size ? "This file is empty. Choose a PDF with content." :
+      next.size > 50 * 1024 * 1024 ? "The file exceeds 50 MB. Choose a smaller PDF." :
+      next.name.length > 255 ? "Shorten the filename to 255 characters or fewer." : "";
+    reset();
+    if (validationError) {
+      setError(validationError);
+      setZoneState("error");
+      return;
+    }
     setFile(next);
-    setError("");
-    setDocumentId(null);
-    onDocument();
-    setDuplicate(null);
     setZoneState("selected");
   };
 
   const onUpload = async () => {
-    if (!file) return;
+    if (!file || zoneState === "uploading") return;
     setZoneState("uploading");
     setError("");
     setDuplicate(null);
@@ -76,20 +92,19 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
     form.append("file", file);
     try {
       const response = await api.post("/documents/upload", form);
+      if (!response.data?.documentId) throw new Error("Missing document ID");
       setDocumentId(response.data.documentId);
       onDocument(response.data.documentId);
       setZoneState("success");
       setFile(null);
-      // No auto-redirect: the uploader should read the "waiting for review"
-      // note. "View pipeline" below takes them on when they are ready.
     } catch (err: unknown) {
       const res = (err as { response?: { status?: number; data?: any } })?.response;
       if (res?.status === 409) {
         const data = (res.data || {}) as Partial<DuplicateInfo>;
         const m = Array.isArray(data.message) ? data.message.join(", ") : data.message;
         setDuplicate({
-          message: m || "This warranty is already in the system.",
-          duplicateOf: data.duplicateOf?.documentId ? data.duplicateOf : undefined,
+          message: typeof m === "string" && m ? m : "This warranty is already in the system.",
+          duplicateOf: data.duplicateOf,
         });
         setZoneState("duplicate");
         return;
@@ -104,7 +119,7 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
   const isDisabled = zoneState === "uploading";
 
   return (
-    <div>
+    <div className="min-w-0 [overflow-wrap:anywhere]">
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -114,12 +129,12 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
         onDrop={(e) => {
           e.preventDefault();
           setDragHover(false);
-          if (!isDisabled) pickFile(e.dataTransfer.files?.[0]);
+          if (!isDisabled) pickFile(e.dataTransfer.files);
         }}
         style={{
-          height: zoneHeight,
+          minHeight: zoneHeight,
           borderRadius: "var(--r-lg)",
-          border: `1.5px dashed ${zoneState === "error" || zoneState === "duplicate" ? "var(--state-failed)" : dragHover ? "var(--accent)" : "var(--border-field)"}`,
+          border: `1.5px dashed ${zoneState === "error" ? "var(--state-failed)" : dragHover ? "var(--accent)" : "var(--border-field)"}`,
           background: dragHover ? "var(--accent-soft)" : "var(--bg-surface)",
           display: "flex",
           flexDirection: "column",
@@ -128,9 +143,9 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
           padding: 16,
           opacity: isDisabled ? 0.6 : 1,
           transition: "all 0.2s ease",
-          cursor: isDisabled ? "not-allowed" : "pointer"
+          cursor: isDisabled ? "not-allowed" : zoneState === "selected" || zoneState === "success" ? "default" : "pointer"
         }}
-        onClick={() => !isDisabled && zoneState !== "selected" && inputRef.current?.click()}
+        onClick={() => !isDisabled && zoneState !== "selected" && zoneState !== "success" && inputRef.current?.click()}
       >
         {isDisabled && <UploadCloud className="animate-breathe" />}
         <input
@@ -138,7 +153,8 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
           type="file"
           accept="application/pdf"
           style={{ display: "none" }}
-          onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }}
+          onClick={(e) => e.stopPropagation()}
+          onChange={(e) => { pickFile(e.target.files); e.target.value = ""; }}
         />
 
         {zoneState === "idle" || zoneState === "error" || zoneState === "duplicate" ? (
@@ -163,19 +179,19 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
           <div style={{ display: "flex", alignItems: "center", gap: 12, width: "100%" }}>
             <FileText size={20} style={{ color: "var(--accent)" }} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <p className="mono" style={{ fontSize: 13, margin: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+              <p title={file.name} className="mono line-clamp-2" style={{ fontSize: 13, margin: 0 }}>
                 {file.name}
               </p>
               <p style={{ fontSize: 11, color: "var(--text-muted)", margin: 0 }}>{formatBytes(file.size)}</p>
             </div>
-            <button type="button" aria-label="Remove file" onClick={(e) => { e.stopPropagation(); reset(); }} style={{ background: "none", border: "none", cursor: "pointer" }}>
+            <button type="button" className="icon-button" aria-label="Remove file" onClick={(e) => { e.stopPropagation(); reset(); }} style={{ background: "none", border: "none", cursor: "pointer" }}>
               <X size={16} color="var(--text-muted)" />
             </button>
           </div>
         ) : null}
 
         {zoneState === "success" ? (
-          <div className="animate-scale-in" style={{ textAlign: "center" }}>
+          <div className="animate-scale-in max-w-full" style={{ textAlign: "center" }}>
             <CheckCircle size={32} className="mx-auto mb-2 text-[var(--state-done)]" />
             <p style={{ fontSize: 13, color: "var(--state-done)", margin: 0 }}>PDF received</p>
             {documentId ? (
@@ -229,7 +245,7 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
               }}
             />
           </div>
-          <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 8 }}>Uploading…</p>
+          <p role="status" style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 8 }}>Uploading…</p>
         </div>
       ) : null}
 
@@ -249,10 +265,9 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
             lineHeight: 1.5,
           }}
         >
-          <Clock size={16} style={{ color: "var(--info)", flexShrink: 0, marginTop: 2 }} />
+          <Clock size={16} style={{ color: "var(--warning)", flexShrink: 0, marginTop: 2 }} />
           <span role="status">
-            Your warranty was submitted and is waiting for review. It will appear for defects once a
-            reviewer approves it and processing finishes.
+            Your warranty was submitted and is waiting for review. It will be available for defects after certification and processing.
           </span>
         </div>
       ) : null}
@@ -305,23 +320,22 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
             <Copy size={16} style={{ color: "var(--info)", flexShrink: 0, marginTop: 2 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <p style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>
-                Already in the system
-              </p>
-              <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: "4px 0 0", lineHeight: 1.5 }}>
                 {duplicate.message}
               </p>
-              {duplicate.duplicateOf ? (
-                <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>
-                  {[duplicate.duplicateOf.make, duplicate.duplicateOf.model, duplicate.duplicateOf.year]
-                    .filter(Boolean)
-                    .join(" ") || (isStaffUser() ? duplicate.duplicateOf.filename : "Matching warranty")}
-                  {duplicate.duplicateOf.status ? ` · ${String(duplicate.duplicateOf.status).replace(/_/g, " ")}` : ""}
+              {!staff && (
+                <p style={{ fontSize: 13, color: "var(--text-secondary)", marginTop: 4 }}>
+                  Select your vehicle in a defect report to check coverage under a certified warranty.
                 </p>
-              ) : null}
+              )}
+              {matchLabel && (
+                <p style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 6, overflowWrap: "anywhere" }}>
+                  {matchLabel}
+                </p>
+              )}
             </div>
           </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-            {!isStaffUser() ? (
+          <div className="flex flex-wrap gap-2 mt-3 [&>*]:max-sm:w-full [&>*]:text-center [&>*]:min-h-10 [&>a]:inline-flex [&>a]:items-center [&>a]:justify-center">
+            {!staff ? (
               // Drivers never open other people's documents: the shared warranty is used
               // through the defect panel instead.
               <Link
@@ -337,9 +351,9 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
                 Create a defect instead →
               </Link>
             ) : null}
-            {duplicate.duplicateOf && isStaffUser() ? (
+            {match?.documentId && staff ? (
               <Link
-                href={`/documents/${duplicate.duplicateOf.documentId}`}
+                href={`/documents/${match.documentId}`}
                 style={{
                   fontSize: 13,
                   padding: "6px 12px",
@@ -373,11 +387,12 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
       {zoneState === "error" ? (
         <div role="alert" style={{ marginTop: 12 }}>
           <p style={{ fontSize: 13, color: "var(--state-failed)", margin: "0 0 8px" }}>
-            Upload failed — {error}
+            {file && <span className="block">{file.name}</span>}
+            {error}
           </p>
           <button
             type="button"
-            onClick={reset}
+            onClick={file ? onUpload : reset}
             style={{
               fontSize: 13,
               padding: "6px 12px",
@@ -388,7 +403,7 @@ export default function DropZone({ onDocument }: { onDocument: (id?: string) => 
               cursor: "pointer"
             }}
           >
-            Try again
+            {file ? "Retry upload" : "Dismiss"}
           </button>
         </div>
       ) : null}

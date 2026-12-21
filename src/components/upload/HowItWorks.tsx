@@ -4,7 +4,7 @@ import Timeline from "../pipeline/Timeline";
 
 function LiveUpload({ id }: { id: string }) {
   const { doc, error } = useDocument(id);
-  const { events, error: eventError } = usePipelineEvents(id, doc?.processingStatus || "", doc?.currentRepository === "certified");
+  const { events, error: eventError } = usePipelineEvents(id, doc?.processingStatus || "", doc?.currentRepository === "certified", doc?.currentRepository);
   return <>
     {(error || eventError) && <div className="notice" role="alert">{error || eventError}</div>}
     {!doc && !error && <p role="status">Loading progress…</p>}

@@ -13,15 +13,15 @@ interface CoverageExplorerProps {
 export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
   const [filter, setFilter] = useState("");
   const [showJson, setShowJson] = useState(false);
-  const rows = summary.coverage_components || [];
+  const rows = useMemo(() => Array.isArray(summary.coverage_components) ? summary.coverage_components.filter(Boolean) : [], [summary.coverage_components]);
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter(
       (r) =>
-        (r.coverage_id || "").toLowerCase().includes(q) ||
-        (r.coverage_name || "").toLowerCase().includes(q) ||
-        (r.coverage_type || "").toLowerCase().includes(q)
+        String(r.coverage_id ?? "").toLowerCase().includes(q) ||
+        String(r.coverage_name ?? "").toLowerCase().includes(q) ||
+        String(r.coverage_type ?? "").toLowerCase().includes(q)
     );
   }, [rows, filter]);
 
@@ -37,7 +37,7 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
         <p style={{ margin: "6px 0 0", fontSize: 13, color: "var(--text-secondary)", display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           {[
             summary.applicability?.make,
-            (summary.applicability?.models || []).join(", "),
+            Array.isArray(summary.applicability?.models) ? summary.applicability.models.join(", ") : summary.applicability?.models,
             (summary as any).vehicle?.model_year?.value,
             (summary as any).vehicle?.vin?.value ? `VIN ${(summary as any).vehicle.vin.value}` : null
           ]
@@ -63,6 +63,8 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
 
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <input
+          className="max-sm:!text-base"
+          type="search"
           aria-label="Filter coverages"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -102,8 +104,8 @@ export default function CoverageExplorer({ summary }: CoverageExplorerProps) {
         }}
       >
         {filtered.length === 0 && <p className="p-4" role="status">{rows.length ? "No matching coverages" : "No coverage components recorded"}</p>}
-        {filtered.map((row) => (
-          <CoverageCard key={row.coverage_id} row={row} />
+        {filtered.map((row, index) => (
+          <CoverageCard key={`${row.coverage_id}-${index}`} row={row} />
         ))}
       </div>
 

@@ -14,8 +14,8 @@ import BandHeader from "../../../components/layout/BandHeader";
 import type { DocumentDetail } from "../../../lib/types";
 import DeleteDocumentButton from "../../../components/documents/DeleteDocumentButton";
 
-/** Statuses at which nothing changes without a human acting. */
-const RESTING_STATUSES = ["processing_complete", "failed", "awaiting_certification"];
+import { isResting } from "@/hooks/useDocument";
+import styles from "./library.module.css";
 
 function vehicleName(doc: DocumentDetail) {
   return [doc.year, doc.make, doc.model].filter(Boolean).join(" ");
@@ -69,22 +69,22 @@ export default function DocumentsPage() {
       .finally(() => { if (request === latest.current) setLoading(false); });
   }, [showArchived]);
 
+  // A restore may finish after the user has switched away from Archived.
+  // Refresh whichever view is now active, and ignore a completion after unmount.
+  const activeView = useRef<typeof fetchDocs | null>(null);
   useEffect(() => {
+    activeView.current = fetchDocs;
     setLoading(true);
     setDocuments([]);
     setLoadError("");
     fetchDocs();
-    return () => { latest.current++; };
+    return () => { activeView.current = null; latest.current++; };
   }, [fetchDocs]);
 
   // Keep the 10s refresh only while at least one listed document is still
   // moving through the pipeline. A certified doc parked at
   // awaiting_certification is about to start Act 2, so it counts as moving.
-  const anyInFlight = documents.some((d) => {
-    const st = (d.processingStatus || "").toLowerCase();
-    if (st === "awaiting_certification") return d.currentRepository === "certified";
-    return !RESTING_STATUSES.includes(st);
-  });
+  const anyInFlight = documents.some(doc => !isResting(doc));
   useEffect(() => {
     if (!anyInFlight) return;
     const interval = setInterval(() => fetchDocs(true), 10000); // live while processing
@@ -103,17 +103,17 @@ export default function DocumentsPage() {
 
   return <>
     <BandHeader title="Documents" count={loading || loadError ? undefined : total}
-      subtitle={total > documents.length ? "Showing the latest " + documents.length + " uploads" : undefined}
+      subtitle={!loading && !loadError && total > documents.length ? "Showing the latest " + documents.length + " uploads" : undefined}
       action={showUpload && <Link href="/upload" className="action"><Upload size={16} />Upload warranty</Link>} />
     <div className="library document-library">
       <div className="library-tools">
-        <div className="segments" role="group" aria-label="Filter documents">
+        <div className={`segments ${styles.filters}`} role="group" aria-label="Filter documents">
           {["All","Processed","Pending review","Failed", ...(canManage ? ["Archived"] : [])].map(item =>
             <button type="button" key={item} aria-pressed={item === filter} onClick={() => setFilter(item)}>{item}</button>)}
         </div>
         <label className="file-search">
           <Search size={17} />
-          <input type="search" aria-label="Search documents" placeholder="Search files or vehicles" value={search} onChange={e => setSearch(e.target.value)} />
+          <input className="max-sm:!text-base" type="search" aria-label="Search documents" placeholder="Search files or vehicles" value={search} onChange={e => setSearch(e.target.value)} />
         </label>
       </div>
       {loadError && <div role="alert" className="notice">{loadError} <button className="underline" onClick={() => fetchDocs(true)}>Retry</button></div>}
@@ -124,7 +124,8 @@ export default function DocumentsPage() {
           <tbody>{filtered.map(doc => <tr key={doc.id}>
             <td><Link className="file-link" href={"/documents/" + doc.id}>
               <FileText size={18} />
-              <span title={doc.id}>{doc.originalFilename}
+              <span title={`${doc.originalFilename} · ${doc.id}`}>
+                <span className="line-clamp-2">{doc.originalFilename}</span>
                 {vehicleName(doc) ? <small>{vehicleName(doc)}</small> : <code>{doc.id.slice(0, 8)}</code>}
               </span>
             </Link></td>
@@ -134,11 +135,18 @@ export default function DocumentsPage() {
             <td>{relativeDate(doc.uploadedAt)}</td>
             {canManage && <td style={{ textAlign: "right" }}>
               <DeleteDocumentButton compact={!showArchived} documentId={doc.id} filename={doc.originalFilename} role={role}
-                archived={doc.currentRepository === "archived"} onDone={() => fetchDocs(true)} />
+                archived={doc.currentRepository === "archived"} onDone={() => {
+                  if (activeView.current === fetchDocs) {
+                    setDocuments(rows => rows.filter(row => row.id !== doc.id));
+                    setTotal(count => Math.max(0, count - 1));
+                  }
+                  activeView.current?.(true);
+                }} />
             </td>}
           </tr>)}</tbody>
         </table>
         : !loadError && (documents.length ? <EmptyState icon={Search} title="No matching documents" description="Try a different file, vehicle or filter." />
+          : showArchived ? <EmptyState icon={FileText} title="No archived documents" description="Deleted warranties will appear here." />
           : <EmptyState icon={FileText} title="No warranties uploaded" description="Upload a PDF to send it for review." action={showUpload ? { href: "/upload", label: "Upload warranty" } : undefined} />)}
       </div>
     </div>

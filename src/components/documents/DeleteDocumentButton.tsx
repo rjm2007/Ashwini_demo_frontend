@@ -35,7 +35,7 @@ export default function DeleteDocumentButton({ documentId, filename, archived, r
     String(e?.response?.data?.message?.message || e?.response?.data?.message || fallback);
 
   if (canRestore) {
-    return <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+    return <span style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 8, maxWidth: "100%", overflowWrap: "anywhere" }}>
       <button type="button" className="icon-button" style={compact ? undefined : { width: "auto", padding: "0 12px", gap: 6 }}
         aria-label={`Restore ${filename}`} title="Restore" disabled={busy}
         onClick={async () => {
@@ -56,11 +56,13 @@ export default function DeleteDocumentButton({ documentId, filename, archived, r
       onClick={() => { setError(""); setReason(""); setOpen(true); }}>
       <Trash2 size={16} />{!compact && "Delete"}
     </button>
-    <dialog ref={dialog} onClose={() => setOpen(false)} aria-labelledby={`del-${documentId}`}
+    <dialog ref={dialog} onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => setOpen(false)} aria-labelledby={`del-${documentId}`}
       style={{ background: "var(--bg-surface)", color: "var(--text-primary)", border: "1px solid var(--border)",
-        borderRadius: "var(--r-lg)", padding: 24, width: "min(440px, 92vw)", boxShadow: "var(--shadow-lg)" }}>
+        textAlign: "left", borderRadius: "var(--r-lg)", padding: "clamp(16px, 5vw, 24px)", width: "min(440px, 92vw)", boxShadow: "var(--shadow-lg)" }}>
       <form method="dialog" onSubmit={async (e) => {
-        e.preventDefault(); setBusy(true); setError("");
+        e.preventDefault();
+        if (busy) return;
+        setBusy(true); setError("");
         try { await archiveDocument(documentId, reason || undefined); setOpen(false); onDone?.("archived"); }
         catch (err) { setError(message(err, "Could not delete this document.")); }
         finally { setBusy(false); }
@@ -73,13 +75,13 @@ export default function DeleteDocumentButton({ documentId, filename, archived, r
         <label style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }} htmlFor={`reason-${documentId}`}>
           Reason (optional)
         </label>
-        <textarea id={`reason-${documentId}`} value={reason} maxLength={500} rows={3} onChange={e => setReason(e.target.value)}
+        <textarea className="max-sm:!text-base" id={`reason-${documentId}`} value={reason} disabled={busy} maxLength={500} rows={3} onChange={e => setReason(e.target.value)}
           placeholder="e.g. Outdated contract, uploaded by mistake"
           style={{ width: "100%", background: "var(--bg-sunk, var(--bg-page))", border: "1px solid var(--border)", borderRadius: "var(--r-md)",
             color: "var(--text-primary)", padding: "8px 10px", fontSize: 13, resize: "vertical" }} />
         {error && <p role="alert" className="notice" style={{ marginTop: 12 }}>{error}</p>}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
-          <button type="button" className="icon-button" style={{ width: "auto", padding: "0 14px" }} onClick={() => setOpen(false)}>Cancel</button>
+        <div style={{ display: "flex", flexWrap: "wrap-reverse", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
+          <button type="button" disabled={busy} className="icon-button" style={{ width: "auto", padding: "0 14px" }} onClick={() => setOpen(false)}>Cancel</button>
           <button type="submit" className="action" disabled={busy}
             style={{ background: "var(--state-failed)", color: "var(--text-inverse)" }}>{busy ? "Deleting…" : "Delete document"}</button>
         </div>

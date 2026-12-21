@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { getDocumentEvents } from "../lib/api";
 import type { PipelineEvent } from "../lib/types";
 
-const TERMINAL_STATES_ACT1 = ["awaiting_certification", "failed"];
+const TERMINAL_STATES_ACT1 = ["ready_for_review", "awaiting_certification"];
 const TERMINAL_STATES_ACT2 = ["processing_complete", "failed"];
 
 function normalizeEvent(raw: Record<string, unknown>): PipelineEvent {
@@ -41,11 +41,18 @@ function shouldPoll(processingStatus: string, events: PipelineEvent[], certifyin
   return true;
 }
 
-export function usePipelineEvents(docId: string, processingStatus: string, certifying = false) {
+export function usePipelineEvents(docId: string, processingStatus: string, certifying = false, repository?: string) {
   const [events, setEvents] = useState<PipelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const eventsRef = useRef<PipelineEvent[]>([]);
+
+  useEffect(() => {
+    setEvents([]);
+    eventsRef.current = [];
+    setError("");
+    setLoading(!!docId);
+  }, [docId]);
 
   useEffect(() => {
     if (!docId) return;
@@ -77,6 +84,7 @@ export function usePipelineEvents(docId: string, processingStatus: string, certi
     const tick = async () => {
       await fetchEvents();
       if (cancelled) return;
+      if (repository === "archived" || repository === "rejected") return;
       if (shouldPoll(processingStatus, eventsRef.current, certifying)) {
         timer = setTimeout(tick, POLL_MS);
       }
@@ -87,7 +95,7 @@ export function usePipelineEvents(docId: string, processingStatus: string, certi
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [docId, processingStatus, certifying]);
+  }, [docId, processingStatus, certifying, repository]);
 
   return { events, loading, error };
 }

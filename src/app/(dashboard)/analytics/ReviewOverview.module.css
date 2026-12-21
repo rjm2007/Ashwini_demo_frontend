@@ -52,41 +52,10 @@
 .pipeline, .recent, .team { min-width: 0; overflow: hidden; }
 .pipeline { display: flex; flex-direction: column; }
 .bay {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 10px;
-  min-height: clamp(122px, 11cqw, 166px);
-  padding: var(--spacing);
-  background: #152032 url(/pacific-bay.svg) right bottom / auto 100% no-repeat;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; padding: 16px var(--spacing);
+  border-bottom: 1px solid var(--border);
 }
-
-.bay::before, .bay::after {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-  z-index: -1;
-}
-.bay::before {
-  inset: 0;
-  background: linear-gradient(90deg, #131e30 1%, #131e30ac 31%, transparent 63%);
-}
-.bay::after {
-  right: 7%;
-  bottom: 9%;
-  width: 38%;
-  height: 39%;
-  background: url(/pacific-truck.svg) right bottom / contain no-repeat;
-  filter: drop-shadow(0 4px 3px #0a0c18a8);
-  animation: arrive 1.45s var(--ease-out) both;
-}
-@keyframes arrive { from { transform: translateX(-25%); } to { transform: translateX(0); } }
-
-.bay h2 { font-size: clamp(20px, 1.85cqw, 26px); letter-spacing: -.044em; }
 .bay a {
   display: inline-flex; align-items: center; gap: 5px; color: var(--accent-hover);
   font-size: 13px; font-weight: 600; padding: 6px 0; margin: -4px 0;
@@ -99,7 +68,7 @@
   display: grid;
   grid-template-columns: 1fr 1.32fr 1fr;
   align-items: stretch;
-  margin: 18px 0 20px; row-gap: 6px;
+  margin: auto 0; padding: 18px 0; row-gap: 6px;
 }
 .stages > div {
   display: grid; grid-template-rows: subgrid; grid-row: span 3;
@@ -137,7 +106,7 @@
 .ring {
   display: grid;
   flex: none;
-  width: min(48%, 138px);
+  width: min(45%, 106px);
   aspect-ratio: 1;
   border-radius: 50%;
   padding: 3.2%;
@@ -190,7 +159,7 @@
 .grid:has(.expand[aria-expanded=false]) .activity { align-self: stretch; }
 .team table { width: 100%; font-size: 13px; text-align: left; }
 .team th, .team td { font-weight: 520; padding: 11px var(--spacing); border-top: 1px solid var(--border); }
-.team thead th { background: #152032; color: var(--text-muted); font-size: 12px; }
+.team thead th { background: var(--bg-raised); color: var(--text-muted); font-size: 12px; }
 .team tr > :not(:first-child) { text-align: right; padding-left: 0; width: 22%; }
 .member { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
 .member span {
@@ -262,7 +231,6 @@
 }
 @container review (max-width: 790px) {
   .grid { grid-template-columns: minmax(0,1fr); }
-  .bay { min-height: clamp(116px, 24cqw, 180px); }
   .stages > div { padding-inline: var(--spacing) 6px; }
   .summary { grid-template-columns: 1.1fr 1fr; }
   .ring { width: min(47%, 119px); }
@@ -278,13 +246,9 @@
   .stages { margin: 14px 0; }
   .stages > div { padding-inline: 12px 4px; }
   .stages dt { text-wrap: balance; }
-  .bay { min-height: 112px; }
-  .bay::before { background: linear-gradient(90deg,#152032 0%,#152032cc 33%, transparent 74%); }
-  .bay::after { right: 4%; width: 42%; }
-  .bay h2 { font-size: 18px; }
   .recent h2 small { display: none; }
   .breakdown { padding-top: 8px; }
-  .ring { width: 110px; padding: 10px; }
+  .ring { width: 92px; padding: 10px; }
   .outcomeCounts dd { font-size: 17px; }
   .outcomeCounts > div { display: flex; justify-content: space-between; align-items: center; }
   .weekCounts { gap: 16px; justify-content: space-between; }
@@ -299,8 +263,6 @@
   .badge { font-size: 11.5px; }
 }
 @container review (max-width: 355px) {
-  .bay { min-height: 104px; }
-  .bay h2 { font-size: 16px; }
   .stages > div { padding-left: 8px; }
   .stages dt { font-size: 11px; }
   .member span { display: none; }
@@ -312,8 +274,7 @@
   .page :global(.page-heading) { padding-top: 20px; }
   .content { padding-block: 14px 20px; }
   .review { --spacing: 18px; --gap: 14px; }
-  .bay { min-height: 120px; }
-  .stages { margin: 14px 0 16px; }
+  .stages { padding-block: 14px; }
   .ring { max-width: 124px; }
   .heading { min-height: 54px; padding-block: 10px; }
   .team th, .team td { padding-block: 9px; }
