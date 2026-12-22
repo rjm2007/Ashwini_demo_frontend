@@ -1,0 +1,123 @@
+/* Local preview only. Keep the authenticated workspace independent. */
+.wa-mock .wa-section h2 span {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 530;
+  letter-spacing: 0;
+}
+.wa-mock .wa-year-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 12px;
+}
+.wa-year-pair > span {
+  line-height: 46px;
+  color: var(--text-muted);
+}
+.wa-mock .wa-queue .wa-columns {
+  grid-template-columns: minmax(180px, 2fr) 114px 0.85fr 1fr 1.1fr 1.36fr 82px;
+}
+.wa-mock small:is(.wa-line, .wa-flag) {
+  display: inline-flex;
+}
+.wa-mock .wa-records .wa-columns {
+  grid-template-columns: minmax(140px, 1.7fr) 115px 84px 1fr 1fr 1.25fr 128px;
+}
+.wa-mock .wa-records.collection .wa-columns {
+  grid-template-columns: minmax(168px, 1.7fr) 84px 1fr 1fr minmax(300px, 2.6fr);
+}
+.wa-mock .wa-records.collection .wa-actions {
+  flex-wrap: wrap;
+}
+.wa-mock .wa-records .wa-badge {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.wa-mock .wa-queue .wa-flagged .wa-chip.red {
+  margin-top: 4px;
+}
+.wa-mock progress {
+  accent-color: var(--info);
+}
+@media (max-width: 420px) {
+  .wa-mock .wa-year-pair label {
+    font-size: 13px;
+  }
+  .wa-mock .wa-year-pair {
+    gap: 8px;
+  }
+  .wa-mock .wa-year-pair select {
+    padding-left: 8px;
+    padding-right: 24px;
+    background-position: right 6px center;
+  }
+}
+@media (max-width: 700px) {
+  .wa-mock .wa-catalog {
+    gap: 14px;
+  }
+  .wa-mock .wa-catalog .wa-library {
+    display: flex;
+    gap: 9px;
+    align-items: stretch;
+    padding: 16px;
+  }
+  .wa-mock .wa-catalog .wa-library .wa-row {
+    display: flex;
+    gap: 6px;
+  }
+  .wa-mock .wa-catalog .wa-library :is(.wa-chip, .wa-asset) {
+    font-size: 12px;
+  }
+  .wa-mock .wa-catalog .wa-library p {
+    font-size: 13px;
+  }
+  .wa-mock .wa-catalog .wa-library .wa-actions {
+    max-width: none;
+    gap: 7px;
+    padding-top: 5px;
+  }
+  .wa-mock .wa-catalog .wa-library .wa-actions .wa-btn {
+    display: inline-flex;
+    font-size: 13px;
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 8px;
+    gap: 5px;
+  }
+  .wa-mock .wa-catalog .wa-library .wa-actions .wa-btn:first-child {
+    flex-basis: 100%;
+  }
+  .wa-mock .wa-catalog .wa-library .wa-actions .wa-pdf[open] {
+    display: flex;
+  }
+}
+[data-theme="dark"] .wa-mock {
+  --accent: #ff9b79;
+  --danger: #ff9fab;
+}
+[data-theme="dark"] .wa-mock :is(.wa-btn.primary, .wa-btn.danger) {
+  color: #171f27;
+}
+[data-theme="dark"] .wa-mock .wa-btn.primary:hover {
+  color: #171f27;
+}
+[data-theme="dark"] .wa-mock :is(.wa-side, .wa-bottom, .wa-pdf-bar, .wa-sticky) {
+  background: var(--bg-surface);
+}
+[data-theme="dark"] .wa-mock :is(.wa-alert, .wa-flagged) {
+  background: #391e28;
+  color: var(--text-primary);
+}
+[data-theme="dark"] .wa-mock .wa-match {
+  color: var(--state-done);
+}
+[data-theme="dark"] .wa-mock .wa-limit {
+  color: var(--warning);
+}
+[data-theme="dark"] .wa-mock .wa-tile.disabled {
+  background: var(--bg-sunk);
+  color: var(--text-muted);
+}

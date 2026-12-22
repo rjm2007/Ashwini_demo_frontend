@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Loader2 } from "lucide-react";
-import api from "@/lib/api";
+import api, { apiMessage } from "@/lib/api";
+
+const noSpeech = "We didn't hear anything, please try again";
 
 type Phase = "idle" | "requesting" | "recording" | "transcribing";
 
@@ -18,6 +20,11 @@ export default function MicButton({ onTranscribed, onBusyChange }: {
   const [error, setError] = useState("");
   const active = useRef<AbortController | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
+  // Recording and translation can outlive several edits to the form.
+  const deliver = useRef(onTranscribed);
+  useEffect(() => {
+    deliver.current = onTranscribed;
+  }, [onTranscribed]);
 
   function cancel() {
     active.current?.abort();
@@ -41,6 +48,10 @@ export default function MicButton({ onTranscribed, onBusyChange }: {
   async function record() {
     if (active.current) return;
     setError("");
+    if (window.isSecureContext === false) {
+      setError("Open this page over HTTPS to use the microphone, or type the problem here.");
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       setError("Voice input is unavailable in this browser. Type the problem instead.");
       return;
@@ -53,7 +64,7 @@ export default function MicButton({ onTranscribed, onBusyChange }: {
     let stream: MediaStream | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // Permission may be granted after the user closes the dialog.
+      // Permission may arrive after the driver cancels or leaves the form.
       if (signal.aborted) { release(stream); return; }
       const capture = new MediaRecorder(stream);
       recorder.current = capture;
@@ -70,30 +81,38 @@ export default function MicButton({ onTranscribed, onBusyChange }: {
         setPhase("transcribing");
         try {
           if (!chunks.length) {
-            setError("No audio recorded. Try again.");
+            setError(noSpeech);
             return;
           }
           const type = capture.mimeType || chunks[0].type || "audio/webm";
           const extension = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : "webm";
           const data = new FormData();
           data.append("file", new Blob(chunks, { type }), "defect-description." + extension);
-          const res = await api.post("/defects/voice-translate", data, { signal, timeout: 90_000 });
+          const res = await api.post<{ text: string }>("/defects/voice-translate", data, { signal, timeout: 90_000 });
           if (signal.aborted) return;
           const text = res.data?.text?.trim();
-          if (text) onTranscribed(text);
-          else setError("No speech detected. Try again or type the problem.");
-        } catch (err: any) {
-          if (!signal.aborted) setError(String(err.response?.data?.message || "Could not transcribe the recording."));
+          if (text) deliver.current(text);
+          else setError(noSpeech);
+        } catch (err) {
+          if (!signal.aborted) {
+            const message = apiMessage(err);
+            setError(/no (speech|audio|voice)|nothing (was )?heard|empty transcript/i.test(message) ? noSpeech : message);
+          }
         } finally {
           if (!signal.aborted) reset();
         }
       };
       capture.start();
       setPhase("recording");
-    } catch {
+    } catch (err) {
       if (stream) release(stream);
       if (signal.aborted) return;
-      setError("Microphone unavailable. Allow microphone access or type the problem.");
+      const reason = err && typeof err === "object" && "name" in err ? err.name : "";
+      if (reason === "NotAllowedError" || reason === "SecurityError") {
+        setError("Microphone blocked. In your browser’s site settings, set Microphone to Allow. On a phone, also check the browser’s microphone permission in Settings.");
+      } else {
+        setError("Microphone unavailable. Check that it’s connected and isn’t in use by another app, or type the problem here.");
+      }
       reset();
     }
   }
@@ -102,8 +121,8 @@ export default function MicButton({ onTranscribed, onBusyChange }: {
   const busy = phase === "requesting" || phase === "transcribing";
   return (
     <div className="dictation">
-      <span role="status">
-        {recording ? "Recording…" : phase === "requesting" ? "Waiting for permission…" : busy ? "Transcribing…" : null}
+      <span role="status" aria-live="polite" aria-atomic="true">
+        {recording ? "Listening…" : phase === "requesting" ? "Waiting for permission…" : busy ? "Turning speech into text…" : null}
       </span>
       <button type="button" className={recording ? "recording" : undefined}
         aria-label={recording ? "Stop recording" : busy ? "Cancel dictation" : "Record defect description"}

@@ -87,7 +87,7 @@ export function ReviewInsights({ review }: { review: ReviewStats }) {
             head={["Vehicle", "Times asked", "Drivers", "Last asked", "Status"]}
             align={["left", "right", "right", "right", "right"]}
             rows={gaps.map((g) => [
-              [g.make, g.model, g.year].filter(Boolean).join(" "),
+              [g.make, g.model, g.years || g.year].filter(Boolean).join(" "),
               fmtInt(g.requests),
               fmtInt(g.drivers),
               shortDate(g.lastAskedAt),

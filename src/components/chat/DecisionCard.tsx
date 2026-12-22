@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { decision } from "../defect/Decision";
+import { isNotListed, notListedHeading, possibleCoverageHint } from "../../lib/warranty";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { CoverageDecision } from "../../lib/types";
 
@@ -87,11 +88,12 @@ export default function DecisionCard(props: DecisionCardProps) {
       </div>
 
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+        {coverageDecision === "POSSIBLY_COVERED" && <p>{possibleCoverageHint}</p>}
         {matchedComponent ? (
           <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>{matchedComponent.coverage_name}</div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{isNotListed(matchedComponent.coverage_id) ? notListedHeading : matchedComponent.coverage_name}</div>
             <div style={{ fontSize: 11, fontFamily: "IBM Plex Mono, monospace", color: "var(--text-muted)" }}>
-              {matchedComponent.coverage_id}
+              {!isNotListed(matchedComponent.coverage_id) && matchedComponent.coverage_id?.toLowerCase() !== "exclusion" && matchedComponent.coverage_id}
             </div>
             {hierarchy ? (
               <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>{hierarchy}</div>

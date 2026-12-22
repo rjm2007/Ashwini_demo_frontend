@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FloatingAiAssistant } from "@/components/ui/glowing-ai-chat-assistant";
-import { createChatSession, getChatSession, sendChatMessage } from "@/lib/api";
+import { apiMessage, createChatSession, getChatSession, sendChatMessage } from "@/lib/api";
 import { getStoredSession, storeSession, clearSession } from "@/lib/chatSession";
 import AnswerMarkdown from "@/components/chat/AnswerMarkdown";
 import ClauseResultsCard from "@/components/chat/ClauseResultsCard";
@@ -63,7 +63,13 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
 
   useEffect(() => {
     const pane = scrollRef.current;
-    if (pane) pane.scrollTop = pane.scrollHeight;
+    if (!pane) return;
+    const questions = pane.querySelectorAll<HTMLElement>('[data-author="user"]');
+    const latest = questions[questions.length - 1];
+    if (latest) {
+      // Long answers should open at their beginning, with the question still visible.
+      pane.scrollTop += latest.getBoundingClientRect().top - pane.getBoundingClientRect().top - 12;
+    } else pane.scrollTop = 0;
   }, [messages, sending, opened, chatError]);
 
   useEffect(() => {
@@ -117,31 +123,40 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
     const ctx = buildContext();
     setContext(ctx);
     const userMsg: ChatMessageItem = { id: `tmp-${Date.now()}`, role: "user", content: text.trim() } as ChatMessageItem;
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      return last?.role === "user" && last.content === userMsg.content ? prev : [...prev, userMsg];
+    });
     setSending(true);
     try {
       const res = await sendChatMessage(sessionId, text.trim(), docId, ctx);
-      const assistantMsg: ChatMessageItem = res.data?.assistantMessage ?? res.data;
-      const meta = (assistantMsg as any)?.metadataFiltersAppliedJson || {};
+      const reply = res.data?.assistantMessage ?? res.data;
+      const content = reply?.content ?? reply?.evidenceJson?.user_message ?? reply?.answer;
+      if (typeof content !== "string" || !content.trim()) {
+        if (!reply?.evidenceJson?.clause_results?.length) {
+          setChatError(reply?.message || "No answer was returned. Please try again.");
+          return false;
+        }
+      }
+      const assistantMsg: ChatMessageItem = { ...reply, role: "assistant", content: typeof content === "string" ? content : "" };
+      const meta = assistantMsg.metadataFiltersAppliedJson || {};
       if (meta.context && typeof meta.context === "object") {
         setContext(meta.context as QueryContext);
       }
       setMessages((prev) => [...prev, assistantMsg]);
       return true;
-    } catch (err: any) {
-      setMessages(prev => prev.filter(message => message !== userMsg));
-      setChatError(String(err.response?.data?.message || "Could not send your question. Try again."));
+    } catch (err) {
+      setChatError(apiMessage(err));
       return false;
     } finally {
       setSending(false);
-
     }
   };
 
   return (
     <FloatingAiAssistant
       triggerRef={triggerRef}
-      headerLabel="Ask Fixyee"
+      headerLabel="Ask Warranty AI"
       modelBadge={filename || "Document"}
       onOpen={() => setOpened(true)}
       onSendMessage={onSend}
@@ -149,7 +164,7 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
       messages={
         <div role="log" aria-label="Warranty messages" ref={scrollRef} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button
+            <button type="button"
               disabled={sending || (!sessionId && !chatError)}
               onClick={() => handleResetChat().catch(err => setChatError(String(err.response?.data?.message || "Chat unavailable.")))}
               style={{
@@ -176,15 +191,15 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
           {messages.map((msg, i) => {
             const isUser = msg.role === "user";
             const structured = (msg.evidenceJson || {}) as Record<string, unknown>;
-            const responseType = (structured.responseType as string) || "answer";
+            const responseType = (structured.responseType as string) || msg.responseType || "answer";
             const evidence = Array.isArray(msg.evidenceJson) ? msg.evidenceJson : Array.isArray(structured.evidence) ? structured.evidence : [];
 
             return (
-              <div key={msg.id || i} style={{ display: "flex", justifyContent: isUser ? "flex-end" : "flex-start" }}>
+              <div key={msg.id || i} data-author={msg.role} style={{ display: "flex", justifyContent: isUser ? "flex-end" : "flex-start" }}>
                 <div
                   style={{
                     maxWidth: isUser ? "90%" : "100%", minWidth: 0,
-                    background: isUser ? "var(--bg-hover)" : "transparent",
+                    background: isUser ? "var(--bg-selected)" : "transparent",
                     border: "none",
                     borderRadius: isUser ? "12px 12px 4px 12px" : "12px 12px 12px 4px",
                     padding: isUser ? "10px 14px" : 0,
@@ -195,11 +210,11 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
                 >
                   {isUser ? (
                     <div>{msg.content}</div>
-                  ) : responseType === "multi_decision" ? (
-                    <ClauseResultsCard data={{ ...structured, document_id: docId } as never} />
+                  ) : responseType === "multi_decision" || Array.isArray(structured.clause_results) ? (
+                    <ClauseResultsCard data={{ ...structured, user_message: structured.user_message || msg.content, document_id: docId } as never} />
                   ) : (
                     <div>
-                      <AnswerMarkdown text={msg.content} evidence={evidence as any[]} />
+                      <AnswerMarkdown text={msg.content || ""} evidence={evidence as any[]} />
                       {responseType === "decision" && (
                         <DecisionCard
                           coverageDecision={(structured.coverageDecision || structured.decision) as any}
@@ -214,12 +229,10 @@ export default function DocumentFloatingChat({ triggerRef, docId, filename, docu
             );
           })}
 
-          {chatError && <div className="notice" role="alert">{chatError}</div>}
+          {chatError && <div className="wa-error" role="alert">{chatError}</div>}
           {sending && (
-            <div style={{ display: "flex", alignItems: "center", gap: 8, alignSelf: "flex-start" }}>
-              <div style={{ background: "var(--bg-panel)", padding: "8px 12px", borderRadius: 12 }}>
-                <TypingDots />
-              </div>
+            <div role="status" className="wa-line">
+              <TypingDots /> Checking this warranty…
             </div>
           )}
         </div>

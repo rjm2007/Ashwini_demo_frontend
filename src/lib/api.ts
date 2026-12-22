@@ -1,3 +1,4 @@
+import type { Page, Warranty, Vehicle, VehicleFields, VehicleWarranties, LibraryRow, KindRequest, UploadRequest, UploadSuccess, ReviewChecklist, Report, CheckRequest, Ticket, TicketStatus, EligibleWarranty } from "./warranty";
 import axios, { type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import type { PipelineEvent, QueryContext, SummaryPayload, Defect, EligibleVehicleGroup, VehicleAvailability, DefectMessage, ApiKeyStatus } from "./types";
 
@@ -192,3 +193,89 @@ export const archiveDocument = (docId: string, reason?: string) =>
 
 /** Admin only: bring an archived document back. */
 export const restoreDocument = (docId: string) => api.post(`/review/${docId}/restore`);
+
+export const apiMessage = (error: unknown) => {
+  if (axios.isAxiosError(error)) {
+    const message = error.response?.data?.message;
+    if (message) return Array.isArray(message) ? message.join(" ") : String(message);
+    if (!error.response) return "We couldn't reach the service. Please check your connection and try again.";
+  }
+  return error instanceof Error ? error.message : "Something went wrong. Please try again.";
+};
+const read = async <T,>(url: string, params?: Record<string, unknown>) =>
+  (await api.get<T>(url, { params, fresh: true, timeout: 30000 })).data;
+async function readPages<T>(url: string, params: Record<string, unknown> = {}) {
+  const rows: T[] = [];
+  for (let page = 1; ; page++) {
+    const result = await read<Page<T>>(url, { ...params, page, limit: 100 });
+    rows.push(...result.data);
+    if (!result.data.length || rows.length >= result.total) return rows;
+  }
+}
+export interface QueueRow extends Partial<Omit<Warranty, "ownerConfirmedKind">> {
+  documentId: string;
+  finalStatus: Warranty["reviewStatus"];
+  ownerConfirmedKind: boolean;
+  usableByOwner: boolean;
+  vinFoundButRegular: boolean;
+}
+export type Choices = Array<
+  Pick<EligibleWarranty, "make" | "model" | "year" | "yearTo" | "years"> & { vehicles: Omit<EligibleWarranty, "make" | "model" | "year">[] }
+>;
+const key = encodeURIComponent;
+export const warrantiesApi = {
+  vehicles: () => read<Vehicle[]>("/vehicles"),
+  coverage: (id: string) => read<VehicleWarranties>("/vehicles/" + key(id) + "/warranties"),
+  async saveVehicle(id: string | undefined, fields: Partial<VehicleFields>) {
+    return (
+      id ? await api.patch<Vehicle>("/vehicles/" + key(id), fields) : await api.post<Vehicle>("/vehicles", fields)
+    ).data;
+  },
+  deleteVehicle: (id: string) => api.delete("/vehicles/" + key(id)),
+  documents: (repository?: string) => readPages<Warranty>("/documents", { repository }),
+  document: (id: string) => read<Warranty>("/documents/" + key(id)),
+  library: () => readPages<LibraryRow>("/documents/library"),
+  libraryPage: (q: string, assetType: string, page: number, limit = 6) =>
+    read<Page<LibraryRow>>("/documents/library", {
+      q: q || undefined,
+      assetType: assetType || undefined,
+      page,
+      limit,
+    }),
+  pins: () => read<LibraryRow[]>("/documents/pins"),
+  pin: (id: string, remove: boolean) =>
+    api.request({ url: "/documents/" + key(id) + "/pin", method: remove ? "DELETE" : "POST" }),
+  async upload(input: UploadRequest) {
+    const body = new FormData();
+    for (const [name, value] of Object.entries(input))
+      if (value != null && value !== "") body.append(name, value instanceof File ? value : String(value));
+    return (await api.post<UploadSuccess>("/documents/upload", body, { timeout: 180000 })).data;
+  },
+  async kind(id: string, input: KindRequest) {
+    return (
+      await api.post<Warranty | { documentId: string; warrantyKind: string; message: string }>(
+        "/documents/" + key(id) + "/warranty-kind",
+        input,
+      )
+    ).data;
+  },
+  queue: () => read<QueueRow[]>("/review/pending"),
+  reject: (id: string, reason: string) => api.post("/review/" + key(id) + "/reject", { reason }),
+  approve: (id: string, checklist: ReviewChecklist) =>
+    api.post("/review/" + key(id) + "/reviewer-approve", { checklist }),
+  reports: () => read<Report[]>("/defects"),
+  report: (id: string) => read<Report>("/defects/" + key(id)),
+  eligible: () => read<Choices>("/defects/eligible-documents"),
+  check: async (body: CheckRequest) => (await api.post<Report>("/defects", body, { timeout: 150000 })).data,
+  tickets: (status: TicketStatus | "", page: number, limit: number) =>
+    read<Page<Ticket>>("/support/tickets", { status: status || undefined, page, limit }),
+  updateTicket: (id: string, status: TicketStatus) => api.patch("/support/tickets/" + key(id), { status }),
+  async contact(note: string, documentId?: string) {
+    try {
+      await api.post("/support/tickets", { note, documentId: documentId || undefined });
+    } catch (e) {
+      if (!documentId || !axios.isAxiosError(e) || e.response?.status !== 404) throw e;
+      await api.post("/support/tickets", { note });
+    }
+  },
+};

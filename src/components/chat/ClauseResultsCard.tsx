@@ -1,4 +1,5 @@
 import React from "react";
+import { isExclusion, isNotListed, possibleCoverageHint, answerText } from "../../lib/warranty";
 import AnswerMarkdown from "./AnswerMarkdown";
 import { decision } from "../defect/Decision";
 import ClauseQuote from "../evidence/ClauseQuote";
@@ -36,16 +37,20 @@ export default function ClauseResultsCard({ data }: { data: MultiDecisionRespons
   if (!data) return null;
   const di = data.defect_interpretation;
   const ex = data.exclusions_checked && data.exclusions_checked[0];
-  const results = data.clause_results || [];
+  const first = data.clause_results?.[0];
+  const exclusion = isExclusion(first);
+  const results = exclusion || isNotListed(first?.coverage_id) ? [first] : data.clause_results || [];
+  const message = answerText(data.user_message, true, exclusion ? first.quote : "");
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", color: TEXT_PRIMARY }}>
-      {data.user_message ? (
+      {message ? (
         <div style={{ marginBottom: "0.75rem" }}>
-          <AnswerMarkdown text={data.user_message} />
+          <AnswerMarkdown text={message} />
         </div>
       ) : null}
 
+      {first?.decision === "POSSIBLY_COVERED" && <p>{possibleCoverageHint}</p>}
       {di && (
         <div style={{ background: "var(--bg-surface)", borderRadius: 8, padding: "0.75rem", color: TEXT_PRIMARY }}>
           <div style={{ fontWeight: 600, color: TEXT_PRIMARY }}>Reported: {String(di.reported_defect || "")}</div>
@@ -58,7 +63,7 @@ export default function ClauseResultsCard({ data }: { data: MultiDecisionRespons
       )}
 
       {results
-        .filter((c) => c.warranty_heading || c.why_matched || c.explanation)
+        .filter((c) => isNotListed(c.coverage_id) || c.warranty_heading || c.why_matched || c.explanation)
         .map((c) => (
           // Collapsed to heading + verdict + the clause's own words; details expand,
           // and "View in PDF" opens the warranty with the words highlighted.
@@ -66,7 +71,7 @@ export default function ClauseResultsCard({ data }: { data: MultiDecisionRespons
             key={c.coverage_id + String(c.rank)}
             clause={{ ...c, document_id: c.document_id || (data as { document_id?: string }).document_id }}
             color={decision(c.decision).color}
-            verdict={`${decision(c.decision).label} · ${confidenceWord(c.context_confidence_score || 0)}`}
+            verdict={isNotListed(c.coverage_id) || c.context_confidence_score == null ? decision(c.decision).label : `${decision(c.decision).label} · ${confidenceWord(c.context_confidence_score)}`}
           >
             {c.why_matched && (
               <div style={{ fontSize: "0.88rem", marginTop: "0.4rem", color: TEXT_PRIMARY }}>{c.why_matched}</div>
@@ -83,7 +88,7 @@ export default function ClauseResultsCard({ data }: { data: MultiDecisionRespons
           </ClauseQuote>
         ))}
 
-      {ex && ex.exclusion_result && (
+      {!exclusion && ex && ex.exclusion_result && (
         <div style={{ background: "var(--bg-surface)", borderRadius: 8, padding: "0.7rem", fontSize: "0.85rem", color: TEXT_PRIMARY }}>
           <b style={{ color: TEXT_PRIMARY }}>Exclusion check:</b>{" "}
           <span style={{ color: TEXT_SECONDARY }}>

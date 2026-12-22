@@ -92,7 +92,8 @@ function boxRect(box: PdfBox, viewport: any, pageHeight: number): Rect {
  * Side panel that shows the warranty PDF at the clause's page and highlights the
  * quoted words (normal PDFs) or the table row (scanned PDFs, from Docling boxes).
  */
-export default function PdfQuoteViewer({ documentId, page, quote, box, title, onClose }: {
+export default function PdfQuoteViewer({ documentId, page, quote, box, title, pdfData, onClose }: {
+  pdfData?: ArrayBuffer;
   documentId: string;
   page?: number | null;
   quote?: string | null;
@@ -119,12 +120,12 @@ export default function PdfQuoteViewer({ documentId, page, quote, box, title, on
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([loadPdfjs(), fetchPdf(documentId)])
+    Promise.all([loadPdfjs(), pdfData ?? fetchPdf(documentId)])
       .then(([pdfjs, data]) => pdfjs.getDocument({ data: data.slice(0) }).promise)
       .then((d) => { if (!cancelled) setDoc(d); })
       .catch((e) => !cancelled && setError(String(e?.response?.data?.message || "Could not open the PDF.")));
     return () => { cancelled = true; };
-  }, [documentId]);
+  }, [documentId, pdfData]);
 
   const render = useCallback(async (n: number) => {
     if (!doc || !canvasRef.current || !scrollRef.current) return;

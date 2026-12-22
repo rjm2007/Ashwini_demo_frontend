@@ -69,8 +69,8 @@ export default function DeleteDocumentButton({ documentId, filename, archived, r
       }}>
         <h2 id={`del-${documentId}`} style={{ fontSize: 17, fontWeight: 650, marginBottom: 8 }}>Delete this document?</h2>
         <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5, marginBottom: 14, overflowWrap: "anywhere" }}>
-          <strong style={{ color: "var(--text-primary)" }}>{filename}</strong> will be removed from search, the defect panel and the
-          documents list. Drivers&apos; earlier defect answers are kept, and an admin can restore it from the Archived view.
+          <strong style={{ color: "var(--text-primary)" }}>{filename}</strong><br />
+          It leaves the library and search. Drivers&apos; past answers are kept. An admin can restore it.
         </p>
         <label style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }} htmlFor={`reason-${documentId}`}>
           Reason (optional)

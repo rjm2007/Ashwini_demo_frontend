@@ -190,6 +190,9 @@ a.file-link:hover { color: var(--accent-hover); }
 .workspace-guide header button { margin-right: -9px; }
 .workspace-guide h2 { font-size: 23px; font-weight: 620; letter-spacing: -.035em; line-height: 1.22; margin: 12px 0 16px; }
 .workspace-guide p { margin: 8px 0 10px; font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+.workspace-guide h3 { font-size: 16px; font-weight: 620; }
+.workspace-guide section { border-top: 1px solid var(--border); margin-top: 22px; padding-top: 20px; }
+.workspace-guide a { margin-top: 7px; min-height: 42px; }
 .guide-trigger { margin-right: -7px; }
 @media(max-width:680px) {
   .topbar { gap: 2px; }

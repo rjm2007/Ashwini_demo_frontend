@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CircleHelp, X } from "lucide-react";
+import { ArrowUpRight, CircleHelp, X } from "lucide-react";
 
 type Role = "user" | "reviewer" | "admin";
 type Guide = [string, string, string];
 
-const labels = { user: "Driver", reviewer: "Reviewer", admin: "Admin" };
+const practice = {
+  user: ["Driver", "Check a truck against a warranty and find the clause that supports the result."],
+  reviewer: ["Reviewer", "Compare a truck’s details with its warranty and decide whether to pass it on."],
+  admin: ["Admin", "Check a reviewer’s work, certify the warranty and verify that drivers can use it."],
+};
 
 function guidance(route: string, detail: boolean, role: Role): Guide {
   const driver = role === "user";
@@ -41,11 +45,11 @@ export default function WorkspaceGuide({ route, detail, role }: { route: string;
   }, [open]);
 
   const current = role === "reviewer" || role === "admin" ? role : "user";
-  const label = labels[current];
+  const [label, lesson] = practice[current];
   const [question, answer, tip] = guidance(route, detail, current);
   return <>
-    <button ref={trigger} type="button" aria-haspopup="dialog" className="icon-button guide-trigger" aria-label="Page help"
-      title="Page help" onClick={() => setOpen(true)}><CircleHelp size={18}/></button>
+    <button ref={trigger} type="button" aria-haspopup="dialog" className="icon-button guide-trigger" aria-label="Page help and tutorial"
+      title="Page help and tutorial" onClick={() => setOpen(true)}><CircleHelp size={18}/></button>
     <dialog ref={dialog} aria-labelledby="guide-title" className="workspace-guide"
       onClose={() => { setOpen(false); trigger.current?.focus({ preventScroll: true }); }}
       onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
@@ -53,6 +57,12 @@ export default function WorkspaceGuide({ route, detail, role }: { route: string;
         <header>{label} guide<button className="icon-button" aria-label="Close help" onClick={() => dialog.current?.close()}><X size={18}/></button></header>
         <h2 id="guide-title">{question}</h2>
         <p>{answer}</p><p>{tip}</p>
+        <section>
+          <h3>Try it with a sample truck</h3><p>{lesson} Practice opens in a separate tab with fictional records.</p>
+          <a target="_blank" rel="noopener noreferrer" className="action" href={"/fixyee-guide.html#" + (current === "user" ? "driver" : current)}>
+            Open {label.toLowerCase()} tutorial <ArrowUpRight size={16}/>
+          </a>
+        </section>
       </div>}
     </dialog>
   </>;

@@ -1,0 +1,162 @@
+/* Keep the artwork independent from the form so it can crop at any aspect ratio. */
+.wa.wa-sign-in {
+  grid-template-columns: minmax(0, 1.17fr) minmax(480px, 1fr);
+}
+.wa.wa-sign-in .wa-landscape {
+  background: linear-gradient(180deg, #101d31, #293d60 57%, #152339 83%);
+  padding: clamp(36px, 4vw, 74px);
+}
+.wa.wa-sign-in .wa-landscape::before {
+  background: url(/pacific-bay.svg) right bottom / auto 100% no-repeat;
+  inset: auto 0 18% 0;
+  height: min(47vw, 55%);
+  mask-image: linear-gradient(transparent, #000 24%, #000 96%, transparent);
+}
+.wa.wa-sign-in .wa-landscape::after {
+  background: url(/pacific-truck.svg) center bottom/contain no-repeat;
+  inset: auto 6% calc(18% + 1.35vw);
+  aspect-ratio: 1640/428;
+}
+.wa.wa-sign-in .brand {
+  color: #fff;
+  font-size: clamp(26px, 2.1vw, 38px);
+  font-weight: 675;
+  letter-spacing: -0.045em;
+  gap: 13px;
+}
+.wa.wa-sign-in .brand svg {
+  width: 1.35em;
+  height: 1.35em;
+  color: #f37443;
+}
+.wa-highway {
+  position: absolute;
+  inset: auto 0 0;
+  height: 19.5%;
+  z-index: -1;
+  background: linear-gradient(#14192a, #101a2b);
+}
+.wa.wa-sign-in .login-panel {
+  padding: 80px 10%;
+}
+.wa.wa-sign-in .sign-in {
+  max-width: 384px;
+}
+.wa.wa-sign-in .sign-in h1 {
+  font-size: 36px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.wa.wa-sign-in .sign-in > p {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 9px 0 31px;
+}
+.wa.wa-sign-in .login-field {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px #10243b07;
+}
+.wa.wa-sign-in .login-field input {
+  outline: 0 !important;
+  background: none;
+  font-size: 15px;
+}
+.wa.wa-sign-in .login-field:focus-within {
+  border-color: #6d88a1;
+  box-shadow: 0 0 0 3px #7694b624;
+}
+.wa.wa-sign-in .wa-password-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 5px;
+}
+.wa.wa-sign-in .wa-password-row label {
+  margin: 0;
+}
+.wa.wa-sign-in .wa-link {
+  font-size: 13px;
+  font-weight: 570;
+}
+.wa.wa-sign-in .wa-password-help {
+  font-size: 14px;
+  margin-top: 12px;
+}
+.wa.wa-sign-in .sign-in label {
+  font-weight: 565;
+}
+.wa.wa-sign-in button.wide {
+  min-height: 48px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 590;
+}
+.wa.wa-sign-in .appearance {
+  border: 0;
+}
+[data-theme="light"] .wa.wa-sign-in .login-field {
+  border-color: #c8d0da;
+}
+[data-theme="dark"] .wa.wa-sign-in .wa-link {
+  color: #ff9b77;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wa.wa-sign-in .wa-landscape::after {
+    animation: wa-sign-in-arrival 1.4s cubic-bezier(0.19, 0.72, 0.29, 1) both;
+  }
+  @keyframes wa-sign-in-arrival {
+    from {
+      transform: translateX(-15%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+}
+@media (max-width: 900px) {
+  .wa.wa-sign-in {
+    grid-template-columns: 1fr;
+    grid-template-rows: clamp(185px, 31svh, 350px) auto;
+  }
+  .wa.wa-sign-in .wa-landscape {
+    padding: 22px 6vw;
+  }
+  .wa.wa-sign-in .brand {
+    font-size: 23px;
+    gap: 9px;
+  }
+  .wa.wa-sign-in .wa-landscape::before {
+    height: 100%;
+    bottom: 0;
+    mask-image: linear-gradient(135deg, transparent 9%, #000 59%);
+  }
+  .wa.wa-sign-in .wa-landscape::after {
+    right: 5%;
+    left: auto;
+    bottom: 6%;
+    width: min(72%, 390px);
+  }
+  .wa.wa-sign-in .wa-highway {
+    display: none;
+  }
+  .wa.wa-sign-in .login-panel {
+    padding: clamp(28px, 5.2vh, 60px) 6vw;
+  }
+  .wa.wa-sign-in .sign-in h1 {
+    font-size: 30px;
+  }
+  .wa.wa-sign-in .sign-in > p {
+    margin-bottom: 24px;
+  }
+  .wa.wa-sign-in .login-field input {
+    font-size: 16px;
+  }
+  .wa.wa-sign-in .wa-link {
+    min-height: 44px;
+  }
+  .wa.wa-sign-in .wa-password-row {
+    margin: 10px 0 2px;
+  }
+}

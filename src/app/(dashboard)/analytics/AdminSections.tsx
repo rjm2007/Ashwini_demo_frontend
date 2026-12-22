@@ -66,7 +66,7 @@ export function UsageSection({ usage }: { usage: UsageStats }) {
       <SectionTitle>Defect outcomes · all time</SectionTitle>
       <KpiRow>
         <Kpi label="Defects answered" value={fmtInt(v?.total)} />
-        <Kpi label="Needs review" value={fmtPct(v?.needsReviewRate)} tone={(v?.needsReviewRate ?? 0) > 0.25 ? "warn" : undefined}
+        <Kpi label="Possibly covered" value={fmtPct(v?.needsReviewRate)} tone={(v?.needsReviewRate ?? 0) > 0.25 ? "warn" : undefined}
           note={countLabel(v?.possiblyCovered, "defect")} />
         <Kpi label="Missing information" value={fmtPct(v?.missingInfoRate)} tone={(v?.missingInfoRate ?? 0) > 0.25 ? "warn" : undefined}
           note={countLabel(v?.informationOnly, "defect")} />
@@ -98,7 +98,7 @@ export function PipelineSection({ pipeline }: { pipeline: PipelineStats }) {
         <Kpi label="Median time to prepare a warranty" value={fmtSeconds(pipeline.act2MedianSeconds)}
           note={pipeline.act2Runs ? `${countLabel(pipeline.act2Runs, "warranty", "warranties")} (after sign-off)` : "Nothing certified yet"} />
       </KpiRow>
-      <Card title="Recent processing failures" hint="Includes rejected and archived documents.">
+      <Card title="Recent processing failures" hint="Includes rejected and deleted documents.">
         <FailureList rows={pipeline.recentFailures || []} empty="No processing failures in the last 30 days." />
       </Card>
     </>
@@ -117,7 +117,7 @@ export function LibrarySection({ library }: { library: LibraryStats }) {
   const makes = (library.byMake || []).map((m) => ({ name: m.make || "Unknown", value: Number(m.count) || 0 }));
   return (
     <>
-      <SectionTitle>Warranty library</SectionTitle>
+      <SectionTitle>Regular warranties in the library</SectionTitle>
       <KpiRow>
         <Kpi label="Certified warranties" value={fmtInt(library.certified)} tone="good" />
         <Kpi label="Ready for drivers" value={fmtInt(library.usable)}
@@ -147,7 +147,7 @@ export function DocumentsSection({ docs }: { docs: DocumentStats }) {
 
   return (
     <>
-      <SectionTitle>All uploads</SectionTitle>
+      <SectionTitle>{docs.extendedPrivate == null ? "All uploads" : "Regular warranty uploads"}</SectionTitle>
       <KpiRow>
         <Kpi label="Documents" value={fmtInt(docs.total)} />
         {repo.slice(0, 4).map((r) => (
@@ -155,6 +155,11 @@ export function DocumentsSection({ docs }: { docs: DocumentStats }) {
         ))}
         <Kpi label="Failed · last 7 days" value={fmtInt(docs.failedLast7d)} tone={docs.failedLast7d > 0 ? "bad" : undefined} />
       </KpiRow>
+      {docs.extendedPrivate != null && (
+        <p className="text-sm text-[var(--text-secondary)]">
+          Drivers' private Extended plans: <strong>{fmtInt(docs.extendedPrivate)}</strong> (not reviewed)
+        </p>
+      )}
       <div className="grid gap-4 xl:grid-cols-2">
         <Card title="By processing status">
           <HBar rows={status} empty="No documents yet." />

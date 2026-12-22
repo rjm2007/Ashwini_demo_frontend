@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { Moon, Sun } from "lucide-react";
 
-const key = "fixyee.theme";
+const key = "warranty-ai.theme";
 
 function setTheme(light: boolean) {
   document.documentElement.dataset.theme = light ? "light" : "dark";
@@ -12,7 +12,7 @@ function setTheme(light: boolean) {
 export default function ThemeSwitch() {
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key === key || event.key === null) setTheme(event.newValue === "light");
+      if (event.key === key || event.key === null) setTheme(event.newValue !== "dark");
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);

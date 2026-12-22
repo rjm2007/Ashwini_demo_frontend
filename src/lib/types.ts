@@ -234,6 +234,8 @@ export interface ClauseEligibility {
 }
 
 export interface ClauseResult {
+  coverage_type?: string;
+  excluded?: boolean;
   rank: number;
   coverage_id?: string;
   warranty_heading: string;

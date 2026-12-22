@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, FileSearch } from "lucide-react";
 import dynamic from "next/dynamic";
+import { hasCitation, isExclusion, isNotListed, notListedHeading } from "../../lib/warranty";
 import type { ClauseResult } from "../../lib/types";
 
 const PdfQuoteViewer = dynamic(() => import("./PdfQuoteViewer"), { ssr: false });
@@ -12,7 +13,8 @@ const PdfQuoteViewer = dynamic(() => import("./PdfQuoteViewer"), { ssr: false })
  * "Details" expands the full reasoning; "View in PDF" opens the warranty at that
  * spot with the words highlighted.
  */
-export default function ClauseQuote({ clause, color, verdict, children, defaultOpen = false }: {
+export default function ClauseQuote({ clause, color, verdict, children, pdfData, defaultOpen = false }: {
+  pdfData?: ArrayBuffer;
   clause: ClauseResult;
   color: string;
   verdict: string;
@@ -21,16 +23,19 @@ export default function ClauseQuote({ clause, color, verdict, children, defaultO
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [viewing, setViewing] = useState(false);
-  const quote = (clause.quote || "").trim();
-  const canView = !!clause.document_id;
+  const missing = isNotListed(clause.coverage_id);
+  const quote = missing ? "" : (clause.quote || "").trim();
+  const code = missing || isExclusion(clause) ? "" : clause.coverage_id;
+  const heading = missing ? notListedHeading : clause.warranty_heading || (isExclusion(clause) ? "Warranty exclusion" : "");
+  const canView = !!clause.document_id && hasCitation(quote, clause.page_number);
   const detailsId = `clause-${clause.coverage_id}-${clause.rank}`;
 
   return (
     <div style={{ background: "var(--bg-surface)", borderRadius: 12, padding: "1rem", borderLeft: `3px solid ${color}`, color: "var(--text-secondary)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
         <div style={{ minWidth: 0 }}>
-          <span style={{ fontWeight: 700, color: "var(--text-secondary)" }}>{clause.warranty_heading}</span>{" "}
-          <span style={{ fontFamily: "IBM Plex Mono, monospace", fontSize: "0.75rem", color: "var(--text-muted)" }}>{clause.coverage_id}</span>
+          <span style={{ fontWeight: 700, color: "var(--text-secondary)" }}>{heading}</span>{" "}
+          <span style={{ fontFamily: "IBM Plex Mono, monospace", fontSize: "0.75rem", color: "var(--text-muted)" }}>{code}</span>
         </div>
         <span style={{ color, fontWeight: 700, fontSize: "0.85rem", lineHeight: 1.5 }}>{verdict}</span>
       </div>
@@ -64,8 +69,8 @@ export default function ClauseQuote({ clause, color, verdict, children, defaultO
       {open && children && <div id={detailsId} style={{ marginTop: "0.4rem" }}>{children}</div>}
 
       {viewing && clause.document_id && (
-        <PdfQuoteViewer documentId={clause.document_id} page={clause.page_number} quote={quote || clause.warranty_heading}
-          box={clause.bbox || null} title={`${clause.warranty_heading}${clause.coverage_id ? ` (${clause.coverage_id})` : ""}`}
+        <PdfQuoteViewer pdfData={pdfData} documentId={clause.document_id} page={clause.page_number} quote={quote || clause.warranty_heading}
+          box={clause.bbox || null} title={`${heading}${code ? ` (${code})` : ""}`}
           onClose={() => setViewing(false)} />
       )}
     </div>

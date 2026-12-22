@@ -51,7 +51,7 @@ export default function Topbar({ openMenu }: { openMenu: () => void }) {
   const groups = navigation(user?.role);
   const items = groups.flatMap(g => g.items);
   const group = groups.find(g => g.items.some(i => i.href === "/" + route));
-  const title = items.find(i => i.href === "/" + route)?.title || (route === "chat" ? "Warranty" : "Fixyee");
+  const title = items.find(i => i.href === "/" + route)?.title || (route === "chat" ? "Warranty" : "Warranty AI");
   const results = items.filter(i => i.title.toLowerCase().includes(query.trim().toLowerCase()));
 
   function openSearch() {

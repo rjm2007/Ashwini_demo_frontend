@@ -167,7 +167,6 @@ function RecentDecisions({ rows }: { rows: ReviewStats["recentDecisions"] }) {
               <option key={key} value={key}>{status.text}</option>
             ))}
           </select>
-          <ChevronDown size={14} aria-hidden />
         </label>
       </div>
       {visible.length ? (

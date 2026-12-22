@@ -45,6 +45,7 @@ export interface ReviewStats {
     make: string;
     model: string | null;
     year: number | null;
+    years?: string | null;
     requests: number;
     drivers: number;
     lastAskedAt: string | null;
@@ -53,6 +54,7 @@ export interface ReviewStats {
 }
 
 export interface DocumentStats {
+  extendedPrivate?: number;
   total: number;
   byRepository: Record<string, number>;
   byProcessingStatus: Record<string, number>;

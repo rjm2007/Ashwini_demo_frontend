@@ -14,41 +14,48 @@ interface FloatingAiAssistantProps {
 }
 
 export function FloatingAiAssistant({ triggerRef, messages, onOpen, onSendMessage, headerLabel, modelBadge, disabled }: FloatingAiAssistantProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
-  // Evidence opens in a portal on document.body. A modal dialog would make the PDF inert.
+  function close() {
+    setOpen(false);
+    (triggerRef ?? button).current?.focus({ preventScroll: true });
+  }
+  // Keep the document and evidence viewer interactive while the conversation is docked.
   useEffect(() => {
+    if (!open) return;
+    input.current?.focus({ preventScroll: true });
     function dismiss(e: KeyboardEvent) {
-      if (e.key === "Escape" && dialog.current?.open && !document.querySelector('[aria-label="Warranty PDF"]')) {
-        dialog.current.close();
-      }
+      if (e.key === "Escape" && !document.querySelector('dialog[open], [aria-label="Warranty PDF"]')) close();
     }
     window.addEventListener("keydown", dismiss);
     return () => window.removeEventListener("keydown", dismiss);
-  }, []);
+  }, [open]);
   async function send() {
     if (disabled || !message.trim()) return;
-    if (await onSendMessage(message)) setMessage("");
+    const question = message;
+    setMessage("");
+    if (!(await onSendMessage(question))) setMessage(question);
   }
   return <>
-    <button ref={triggerRef} className="action analyst-trigger" aria-label="Ask about this warranty" aria-haspopup="dialog"
-      onClick={() => { onOpen(); dialog.current?.show(); dialog.current?.querySelector("textarea")?.focus(); }}>
-      <MessageSquare size={20} />Ask Fixyee
+    <button ref={triggerRef ?? button} type="button" className="action analyst-trigger" aria-label="Ask about this warranty"
+      aria-haspopup="dialog" aria-controls="warranty-chat" aria-expanded={open}
+      onClick={() => { onOpen(); setOpen(true); input.current?.focus({ preventScroll: true }); }}>
+      <MessageSquare size={20} />Ask Warranty AI
     </button>
-    <dialog ref={dialog} className="analyst" aria-label={headerLabel}
-      onClose={() => triggerRef?.current?.focus({ preventScroll: true })}
-      onClick={e => { if (e.target === dialog.current) dialog.current.close(); }}>
+    <aside id="warranty-chat" role="dialog" hidden={!open} className="analyst" aria-label={headerLabel}>
       <div className="analyst-panel">
         <header>
           <MessageSquare className="text-[var(--accent)] shrink-0" />
           <div className="min-w-0 flex-1"><h2 className="font-semibold">{headerLabel}</h2>
             <p className="text-xs truncate text-[var(--text-muted)]">{modelBadge}</p>
           </div>
-          <button className="icon-button" aria-label="Close warranty chat" onClick={() => dialog.current?.close()}><X size={19} /></button>
+          <button type="button" className="icon-button" aria-label="Close warranty chat" onClick={close}><X size={19} /></button>
         </header>
         {messages}
         <footer>
-          <textarea className="max-sm:text-base" aria-label="Ask a warranty question" rows={2} readOnly={disabled} value={message}
+          <textarea ref={input} className="max-sm:text-base" aria-label="Ask a warranty question" rows={2} readOnly={disabled} value={message}
             placeholder="Ask about coverage or limits…" onChange={e => setMessage(e.target.value)}
             onKeyDown={e => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -56,9 +63,9 @@ export function FloatingAiAssistant({ triggerRef, messages, onOpen, onSendMessag
                 send();
               }
             }} />
-          <button className="action" aria-label="Send question" onClick={send} disabled={disabled || !message.trim()}><Send size={17} /></button>
+          <button type="button" className="action" aria-label="Send question" onClick={send} disabled={disabled || !message.trim()}><Send size={17} /></button>
         </footer>
       </div>
-    </dialog>
+    </aside>
   </>;
 }

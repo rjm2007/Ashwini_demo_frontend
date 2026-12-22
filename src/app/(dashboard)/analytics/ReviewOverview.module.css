@@ -1,4 +1,5 @@
-.content { padding: 12px var(--gutter) 32px; }
+.page :global(.page-heading) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.content { padding-block: 12px 32px; }
 .page .refresh { color: var(--text-secondary); border: 1px solid var(--border-strong); background: transparent; }
 .page .refresh:hover:enabled { background: var(--bg-raised); }
 .reports {
@@ -174,7 +175,7 @@
 }
 
 .recent { display: flex; flex-direction: column; }
-.recent h2 small { font-size: 13px; font-weight: 490; letter-spacing: 0; color: var(--text-muted); margin-left: 4px; }
+.recent h2 small { display: inline; font-size: 13px; font-weight: 490; letter-spacing: 0; color: var(--text-muted); margin-left: 4px; }
 .recent .empty { flex: 1; align-items: center; }
 .filter { display: flex; position: relative; min-width: 0; color: var(--text-secondary); }
 .filter select {
@@ -191,7 +192,6 @@
   text-overflow: ellipsis;
 }
 .filter select:hover { border-color: var(--border-strong); }
-.filter svg { position: absolute; right: 9px; align-self: center; pointer-events: none; }
 .expand {
   display: flex; align-items: center; justify-content: center; gap: 6px;
   margin-top: auto; border-top: 1px solid var(--border); padding: 11px; font-size: 12.5px; color: var(--text-secondary);
@@ -271,7 +271,6 @@
 }
 
 @media (max-height: 820px) and (min-width: 960px) {
-  .page :global(.page-heading) { padding-top: 20px; }
   .content { padding-block: 14px 20px; }
   .review { --spacing: 18px; --gap: 14px; }
   .stages { padding-block: 14px; }

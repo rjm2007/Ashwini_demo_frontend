@@ -3,7 +3,7 @@ import type { CoverageDecision } from "@/lib/types";
 
 export const verdicts = {
   COVERED: { label: "Covered", color: "var(--cov-covered)", Icon: ShieldCheck },
-  POSSIBLY_COVERED: { label: "Possibly covered — needs review", color: "var(--warning)", Icon: ShieldAlert },
+  POSSIBLY_COVERED: { label: "Possibly covered", color: "var(--warning)", Icon: ShieldAlert },
   NOT_COVERED: { label: "Not covered", color: "var(--cov-not-covered)", Icon: ShieldX },
   INFORMATION_ONLY: { label: "We need more information", color: "var(--cov-unknown)", Icon: ShieldQuestion },
 };

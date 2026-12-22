@@ -50,7 +50,7 @@ export function Spending({ daily, formatUsd }: { daily: Daily[]; formatUsd: (v: 
 
 const tones: Record<string, string> = {
   covered: "state-done", "processing complete": "state-done", failed: "state-failed",
-  "not covered": "state-failed", "possibly covered — needs review": "warning",
+  "not covered": "state-failed", "possibly covered": "warning",
   "pending review": "info", "awaiting certification": "info",
   "we need more information": "state-idle", unknown: "state-idle",
   "no matching clause found": "state-idle", "less than a day": "state-done",
