@@ -1,6 +1,6 @@
 "use client";
 import { reading as isReading } from "@/lib/warranty";
-import { warrantiesApi } from "@/lib/api";
+import { inServiceApiError, warrantiesApi } from "@/lib/api";
 import { Greeting } from "./Greeting";
 import { useState } from "react";
 import {
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   limits,
+  inServiceDateError,
   shortName,
   termLabel,
   possibleYears,
@@ -47,7 +48,7 @@ import {
   NotReviewed,
   ReadFailureActions,
 } from "./ui";
-import { initial, validate, ModelFields, Vin, DateField, Mileage, Year, ErrorText } from "./Fields";
+import { initial, validate, ModelFields, Vin, DateField, OwnershipFields, Mileage, Year, ErrorText } from "./Fields";
 
 export function Home() {
   const { db } = useWorkspace(),
@@ -286,11 +287,16 @@ function Edit({ v }: { v?: Vehicle }) {
   const { params } = useFlow(),
     returnTo = v && params.get("from") === "upload" ? uploadLink(v, params.get("kind")) : "";
   const [data, set] = useState<VehicleFields>(v || initial),
+    [serverError, setServerError] = useState(""),
     [attempt, tried] = useState(false);
   const duplicate = data.vin && db.vehicles.find((o) => o.id !== v?.id && o.vin === data.vin);
   const errors = attempt ? validate(data) : {};
   if (attempt && duplicate) errors.vin = "This VIN belongs to " + fullLabel(duplicate) + ".";
-  const patch = (p: Partial<VehicleFields>) => set({ ...data, ...p });
+  const serviceError = data.boughtUsed ? inServiceDateError(data.inServiceDate, data.purchaseDate) : "";
+  const patch = (p: Partial<VehicleFields>) => {
+    if ("purchaseDate" in p || "inServiceDate" in p) setServerError("");
+    set({ ...data, ...p });
+  };
   return (
     <div className="wa-narrow">
       <Back to="vehicles">My Vehicles</Back>
@@ -301,12 +307,12 @@ function Edit({ v }: { v?: Vehicle }) {
         onSubmit={(e) => {
           e.preventDefault();
           tried(true);
-          if (duplicate || Object.values(validate(data)).some(Boolean)) {
+          if (duplicate || serviceError || Object.values(validate(data)).some(Boolean)) {
             requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
             return;
           }
           run(async () => {
-            const { assetType, make, model, year, nickname, vin, purchaseDate, currentMileage } = data;
+            const { assetType, make, model, year, nickname, vin, purchaseDate, currentMileage, boughtUsed, inServiceDate } = data;
             const record = await warrantiesApi.saveVehicle(v?.id, {
               assetType,
               make: make.trim(),
@@ -315,8 +321,17 @@ function Edit({ v }: { v?: Vehicle }) {
               nickname: nickname?.trim() || null,
               vin: vin || null,
               purchaseDate: purchaseDate || null,
+              boughtUsed: !!boughtUsed,
+              inServiceDate: boughtUsed && inServiceDate ? inServiceDate : null,
               currentMileage: currentMileage ?? null,
+            }).catch((e) => {
+              const message = inServiceApiError(e);
+              if (!message) throw e;
+              setServerError(message);
+              requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+              return null;
             });
+            if (!record) return;
             go(returnTo || "vehicles/" + record.id);
           });
         }}
@@ -336,6 +351,9 @@ function Edit({ v }: { v?: Vehicle }) {
             onChange={(purchaseDate) => patch({ purchaseDate })}
             error={errors.date}
           />
+        </div>
+        <OwnershipFields value={data} onChange={patch} error={serverError || (attempt ? serviceError : "")} />
+        <div className="wa-fields">
           <Mileage
             value={data.currentMileage}
             onChange={(currentMileage) => patch({ currentMileage })}
@@ -398,6 +416,20 @@ function Detail({ v }: { v: Vehicle }) {
             <dd>{v.vin || "Not added"}</dd>
             <dt>Purchase date</dt>
             <dd>{formatDate(v.purchaseDate)}</dd>
+            {v.boughtUsed && (
+              <>
+                <dt>Bought used</dt>
+                <dd>Yes</dd>
+                <dt>First sold new</dt>
+                <dd>
+                  {v.inServiceDate ? formatDate(v.inServiceDate) : (
+                    <To className="wa-link" to={"vehicles/" + v.id + "/edit"}>
+                      Not known - add it for an exact answer
+                    </To>
+                  )}
+                </dd>
+              </>
+            )}
             <dt>Current mileage</dt>
             <dd>{miles(v.currentMileage)}</dd>
           </dl>

@@ -223,8 +223,17 @@ export type Choices = Array<
   Pick<EligibleWarranty, "make" | "model" | "year" | "yearTo" | "years"> & { vehicles: Omit<EligibleWarranty, "make" | "model" | "year">[] }
 >;
 const key = encodeURIComponent;
+export function inServiceApiError(error: unknown) {
+  if (!axios.isAxiosError(error) || error.response?.status !== 400) return "";
+  const message = apiMessage(error);
+  return /in[- ]?service[ -]?date/i.test(message) ? message : "";
+}
 export const warrantiesApi = {
-  vehicles: () => read<Vehicle[]>("/vehicles"),
+  vehicles: async () => (await read<Vehicle[]>("/vehicles")).map((v) => ({
+    ...v,
+    purchaseDate: v.purchaseDate?.slice(0, 10),
+    inServiceDate: v.inServiceDate?.slice(0, 10) ?? null,
+  })),
   coverage: (id: string) => read<VehicleWarranties>("/vehicles/" + key(id) + "/warranties"),
   async saveVehicle(id: string | undefined, fields: Partial<VehicleFields>) {
     return (

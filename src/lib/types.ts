@@ -287,6 +287,8 @@ export interface Defect {
   reportedDefect: string;
   warrantyType?: string;
   purchaseDate?: string;
+  boughtUsed?: boolean;
+  inServiceDate?: string | null;
   currentMileage?: number;
   make?: string;
   model?: string;

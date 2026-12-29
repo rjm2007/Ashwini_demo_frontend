@@ -2,11 +2,50 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   answerText, checkSummary, flagged, hasCitation, needsTypeCheck, notListedHeading, formatDate, isExclusion, label, matches, matchingVehicle,
-  normalizeDocument, possibleYears, reportFromApi,
+  inServiceDateError, normalizeDocument, possibleYears, reportFromApi, today,
 } from "../src/lib/warranty.ts";
 
 const model = { assetType: "truck", make: "Ridgeline", model: "RX500", year: 2019 };
 const booklet = { ...model, years: "2019–2023", yearTo: 2023 };
+
+test("the first sale is optional and cannot follow today or the owner's purchase", () => {
+  assert.equal(inServiceDateError(null, "2024-05-20"), "");
+  assert.equal(inServiceDateError("", "2024-05-20"), "");
+  assert.equal(inServiceDateError(today(), today()), "");
+  assert.equal(inServiceDateError("2024-02-29"), "");
+  assert.equal(inServiceDateError("2025-02-29"), "Use a valid date in MM/DD/YYYY format.");
+  assert.equal(inServiceDateError("2099-01-01", "2024-05-20"), "The in-service date cannot be in the future.");
+  assert.equal(inServiceDateError("2024-05-21", "2024-05-20"),
+    "The original in-service date must be on or before the date you bought it.");
+});
+
+test("transfer terms take precedence over the part on the deciding warranty only", () => {
+  const plan = { documentId: "private", clause: { heading: "Pump", quote: "Pump assembly", page: 5 } };
+  const checked = [plan, { documentId: "maker", clause: { heading: "Engine", quote: "Crankshaft", page: 2 } }];
+  for (const [decision, heading, quote] of [
+    ["NOT_COVERED", "Original owner only", "The original purchaser only."],
+    ["POSSIBLY_COVERED", "Transfer to a later owner", "Register with the dealer."],
+  ]) {
+    const first = { coverage_id: "transfer", document_id: "maker", warranty_heading: heading, quote, page_number: 4, decision };
+    const data = { boughtUsed: true, inServiceDate: "2023-03-04", purchaseDate: "2025-06-07", documentId: "maker" };
+    const live = reportFromApi({ ...data, checkedWarranties: checked, clause_results: [first] });
+    const saved = reportFromApi({ ...data, contextJson: { checked_warranties: checked },
+      messages: [{ role: "assistant", evidenceJson: { clause_results: [first] } }] });
+    assert.deepEqual(live.checkedWarranties, saved.checkedWarranties);
+    assert.deepEqual(saved.checkedWarranties[0], plan);
+    assert.equal(saved.primaryCoverageId, "transfer");
+    assert.equal(saved.boughtUsed, true);
+    assert.equal(saved.inServiceDate, "2023-03-04");
+    assert.equal(saved.purchaseDate, "2025-06-07");
+    const citation = saved.checkedWarranties[1].clause;
+    assert.equal(citation.heading, heading);
+    assert.equal(citation.quote, quote);
+    assert.equal(citation.page, 4);
+    assert.deepEqual(reportFromApi({ ...data, clause_results: [first] }).legacyClauses, [first]);
+    const noPage = reportFromApi({ ...data, checkedWarranties: checked, clause_results: [{ ...first, page_number: null }] });
+    assert.equal(noPage.checkedWarranties[1].clause.page, null);
+  }
+});
 
 test("warranty ranges support interior years without borrowing a different unit's mileage", () => {
   const unit = { ...model, id: "first", year: 2021, currentMileage: 1500 };

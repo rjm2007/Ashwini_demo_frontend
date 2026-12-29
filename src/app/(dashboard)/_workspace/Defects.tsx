@@ -4,7 +4,7 @@ import { useState } from "react";
 import MicButton from "@/components/MicButton";
 import ClauseQuote from "@/components/evidence/ClauseQuote";
 import AnswerMarkdown from "@/components/chat/AnswerMarkdown";
-import { apiMessage, warrantiesApi } from "@/lib/api";
+import { apiMessage, inServiceApiError, warrantiesApi } from "@/lib/api";
 import { isAxiosError } from "axios";
 import { Plus, Printer, ChevronRight, LockKeyhole, Info, Clock, RotateCw } from "lucide-react";
 import { useDraft, useFlow, useWorkspace, useTask, useListFilter } from "./store";
@@ -23,9 +23,10 @@ import {
   ReadFailureActions,
 } from "./ui";
 import { PlanVinWarning, VehicleTile } from "./Vehicles";
-import { Mileage, DateField, dateError, mileageError, ErrorText } from "./Fields";
+import { Mileage, DateField, OwnershipFields, dateError, mileageError, ErrorText } from "./Fields";
 import {
   limits,
+  inServiceDateError,
   reading as isReading,
   decisions,
   possibleCoverageHint,
@@ -45,6 +46,7 @@ import {
   type Checked,
   type Report,
   type Vehicle,
+  type Ownership,
   type EligibleWarranty,
   type CheckRequest,
   type CheckFailure,
@@ -309,11 +311,44 @@ function CheckError({ error }: { error: CheckFailure | null }) {
   );
 }
 function failedCheck(error: unknown): CheckFailure {
+  const serviceError = inServiceApiError(error);
+  if (serviceError) return { code: "inServiceDate", message: serviceError };
   const timeout = isAxiosError(error) && (!error.response || error.response.status >= 500);
   return { code: timeout ? "timeout" : "no_usable_warranty", message: apiMessage(error) };
 }
-async function check(v: Vehicle | undefined, body: CheckRequest, date?: string) {
-  if (v && date && !v.purchaseDate) await warrantiesApi.saveVehicle(v.id, { purchaseDate: date });
+function checkDates(v: Vehicle | undefined, ownership: Ownership, date: string, plan: boolean, error: CheckFailure | null) {
+  const showOwnership = !v || (v.boughtUsed && !v.inServiceDate);
+  // A plan's start date is independent of the vehicle's original sale.
+  const serviceError = ownership.boughtUsed
+    ? inServiceDateError(ownership.inServiceDate, plan ? v?.purchaseDate : date)
+    : "";
+  const fieldError = showOwnership && ownership.boughtUsed && error?.code === "inServiceDate";
+  return {
+    showOwnership,
+    // When first sale is already saved, the driver can only correct the purchase date here.
+    invalidDate: dateError(date, !plan, plan) || (!showOwnership && !plan ? serviceError : ""),
+    invalidServiceDate: showOwnership ? serviceError : "",
+    serverError: fieldError ? error.message : "",
+    formError: fieldError ? null : error,
+  };
+}
+async function check(v: Vehicle | undefined, body: CheckRequest, ownership: Ownership, purchaseDate?: string) {
+  if (!v) {
+    return warrantiesApi.check({
+      ...body,
+      boughtUsed: !!ownership.boughtUsed,
+      inServiceDate: ownership.boughtUsed ? ownership.inServiceDate || undefined : undefined,
+    });
+  }
+  // Save missing vehicle dates together so the server can validate them as a pair.
+  const purchase = !v.purchaseDate && purchaseDate;
+  const firstSale = v.boughtUsed && !v.inServiceDate && ownership.inServiceDate;
+  if (purchase || firstSale) {
+    await warrantiesApi.saveVehicle(v.id, {
+      ...(purchase ? { purchaseDate: purchase } : {}),
+      ...(firstSale ? { boughtUsed: true, inServiceDate: firstSale } : {}),
+    });
+  }
   return warrantiesApi.check(body);
 }
 function Describe({ v, doc }: { v?: Vehicle; doc?: EligibleWarranty }) {
@@ -328,28 +363,34 @@ function Describe({ v, doc }: { v?: Vehicle; doc?: EligibleWarranty }) {
   const planStart = (singlePlan?.ownerPurchaseDate || singlePlan?.purchaseDate || doc?.purchaseDate)?.slice(0, 10);
   const mileageRequired = (v || doc).assetType !== "trailer";
   const matched = doc?.reviewed && !plan ? matchingVehicle(db, doc) : undefined;
+  const owner = v || edit || matched;
   const [draft, set, clear] = useDraft("defect." + (v ? v.id : doc.documentId) + (edit?.id || "") + (plan ? ".plan" : ""), {
     problem: edit?.reportedDefect || "",
     date: plan
       ? planStart || edit?.purchaseDate || ""
       : (v?.purchaseDate || doc?.purchaseDate || edit?.purchaseDate || matched?.purchaseDate || "").slice(0, 10),
     mi: edit?.currentMileage ?? v?.currentMileage ?? matched?.currentMileage,
+    boughtUsed: !!owner?.boughtUsed,
+    inServiceDate: owner?.inServiceDate || null,
   });
   const [attempt, tried] = useState(false),
     [error, fail] = useState<CheckFailure | null>(null);
   const [dictating, setDictating] = useState(false);
   const [uninserted, setUninserted] = useState("");
-  const { problem, date, mi } = draft;
+  const { problem, mi } = draft;
+  const date = (!plan && v?.purchaseDate) || draft.date;
   const usablePlans = plans.filter((d) => d.usable);
   const docs = doc ? [doc] : [...usablePlans, ...(c.regular?.usable ? [c.regular] : [])];
   const extended = docs.some((d) => d.warrantyKind === "extended"),
     regular = docs.some((d) => d.warrantyKind === "regular");
   const reading = c && [...c.extended, c.regular].find((o) => o && isReading(o));
   const needDate = plan || !v?.purchaseDate;
-  const invalidDate = dateError(date, !plan, plan);
+  const ownership = v ? { boughtUsed: v.boughtUsed, inServiceDate: v.inServiceDate || draft.inServiceDate } : draft;
+  const { showOwnership, invalidDate, invalidServiceDate, serverError, formError } =
+    checkDates(v, ownership, date, plan, error);
   const invalidMileage = mileageError(mi, mileageRequired);
   const short = problem.trim().length < limits.problemMin,
-    invalid = short || problem.length > limits.problemMax || invalidMileage || invalidDate;
+    invalid = short || problem.length > limits.problemMax || invalidMileage || invalidDate || invalidServiceDate;
   function appendSpeech(text: string) {
     const next = problem + (problem && !/\s$/.test(problem) ? " " : "") + text;
     if (next.length > limits.problemMax) {
@@ -375,7 +416,7 @@ function Describe({ v, doc }: { v?: Vehicle; doc?: EligibleWarranty }) {
     };
     run(async () => {
       try {
-        const result = await check(v, body, plan ? undefined : date);
+        const result = await check(v, body, ownership, plan ? undefined : date);
         clear();
         go("defects/" + result.id);
       } catch (e) {
@@ -542,7 +583,15 @@ function Describe({ v, doc }: { v?: Vehicle; doc?: EligibleWarranty }) {
             </div>
           )}
         </div>
-        {!timedOut && <CheckError error={error} />}
+        {showOwnership && (
+          <OwnershipFields
+            savedVehicle={!!v}
+            value={ownership}
+            onChange={(next) => set({ ...draft, ...next })}
+            error={serverError || (attempt ? invalidServiceDate : "")}
+          />
+        )}
+        {!timedOut && <CheckError error={formError} />}
         <div className="wa-footer wa-sticky">
           <button type="button" className="wa-btn" onClick={changeVehicle}>
             Back
@@ -557,6 +606,9 @@ function Describe({ v, doc }: { v?: Vehicle; doc?: EligibleWarranty }) {
     </>
   );
 }
+function editCheckLink(d: Report, v?: Vehicle) {
+  return "defects/new?step=2&edit=" + d.id + (v ? "&vehicleId=" + v.id : "&documentId=" + d.documentId);
+}
 function MoreInfo({ d }: { d: Report }) {
   const { db, go, staff } = useWorkspace(),
     { busy, run } = useTask(),
@@ -565,18 +617,17 @@ function MoreInfo({ d }: { d: Report }) {
   const v = db.vehicles.find((o) => o.id === d.vehicleId);
   const plan = d.decidedBy === "extended" && ![...d.checkedWarranties, ...d.skippedWarranties].some((w) => w.warrantyKind === "regular");
   const [date, set] = useState(plan ? d.purchaseDate || "" : v?.purchaseDate || (d.decidedBy === "extended" ? "" : d.purchaseDate || "")),
+    [ownership, setOwnership] = useState<Ownership>(v || d),
     [mi, update] = useState(d.informationCause === "mileage" ? undefined : d.currentMileage);
+  const { showOwnership, invalidDate, invalidServiceDate, serverError, formError } =
+    checkDates(v, ownership, date, plan, error);
   const mileageRequired = (v?.assetType ?? d.assetType) !== "trailer";
-  const invalidDate = dateError(date, !plan, plan);
   const invalidMileage = mileageError(mi, mileageRequired);
   if (d.informationCause === "mismatch")
     return (
       <>
         <AnswerMarkdown text={answerText(d.reason, staff) || "Check the vehicle and describe the problem again."} />
-        <To
-          className="wa-btn primary self-start"
-          to={"defects/new?step=2&edit=" + d.id + (v ? "&vehicleId=" + v.id : "&documentId=" + d.documentId)}
-        >
+        <To className="wa-btn primary self-start" to={editCheckLink(d, v)}>
           Edit description
         </To>
       </>
@@ -592,10 +643,11 @@ function MoreInfo({ d }: { d: Report }) {
     <form
       noValidate
       className="wa-stack"
+      onChange={() => fail(null)}
       onSubmit={(e) => {
         e.preventDefault();
         tried(true);
-        if (invalidDate || invalidMileage) return;
+        if (invalidDate || invalidMileage || invalidServiceDate) return;
         run(async () => {
           try {
             const result = await check(
@@ -606,6 +658,7 @@ function MoreInfo({ d }: { d: Report }) {
                 ...(v ? { vehicleId: v.id, purchaseDate: plan && date ? date : undefined }
                   : { documentId: d.documentId, purchaseDate: date || undefined }),
               },
+              ownership,
               plan ? undefined : date,
             );
             go("defects/" + result.id);
@@ -620,7 +673,15 @@ function MoreInfo({ d }: { d: Report }) {
         <DateField plan={plan} required={!plan} value={date} onChange={set} error={attempt ? invalidDate : ""} />
         <Mileage required={mileageRequired} value={mi} onChange={update} error={attempt ? invalidMileage : ""} />
       </div>
-      <CheckError error={error} />
+      {showOwnership && (
+        <OwnershipFields
+          savedVehicle={!!v}
+          value={ownership}
+          onChange={setOwnership}
+          error={serverError || (attempt ? invalidServiceDate : "")}
+        />
+      )}
+      <CheckError error={formError} />
       <button className="wa-btn primary self-start">
         {error?.code === "timeout" ? "Try again" : "Check again"}
       </button>
@@ -652,12 +713,13 @@ function WarrantyEvidence({ w, report, winner }: { w: Checked; report: Report; w
   };
   const kind = w.warrantyKind === "regular" ? "Maker's warranty" : "Extended plan";
   const title = w.title?.trim() || kind + " (" + label(source) + ")";
-  const code = winner && report.primaryCoverageId;
+  const code = winner ? report.primaryCoverageId : undefined;
   const section = isNotListed(code)
     ? notListedHeading
-    : answerText(c?.heading, staff) || (code && code.toLowerCase() !== "exclusion" ? code : "");
+    : answerText(c?.heading, staff) || (code && !["exclusion", "transfer"].includes(code.toLowerCase()) ? code : "");
   const explanation = answerText(c?.explanation, staff, c?.quote).replace(/\b(coverage) coverage\b/gi, "$1");
   const message = answerText(w.message || (winner ? report.reason : ""), staff, c?.quote, explanation);
+  const missingFirstSale = report.boughtUsed && !report.inServiceDate && w.warrantyKind === "regular";
 
   return (
     <div className="wa-evidence wa-stack tight">
@@ -676,14 +738,14 @@ function WarrantyEvidence({ w, report, winner }: { w: Checked; report: Report; w
       {(c?.coverageEndsOn || c?.mileageLimit != null) && (
         <small>
           {[
-            c.coverageEndsOn && "Coverage ends " + formatDate(c.coverageEndsOn),
+            c.coverageEndsOn && (missingFirstSale ? "Estimated end " : "Coverage ends ") + formatDate(c.coverageEndsOn),
             c.mileageLimit != null && miles(c.mileageLimit) + " limit",
           ].filter(Boolean).join(" · ")}
         </small>
       )}
       {hasCitation(c?.quote, c?.page) && (
         <ViewPdf doc={source} quote={c.quote} page={c.page} className="wa-link">
-          View in PDF
+          {code === "transfer" ? `Open PDF at page ${c.page}` : "View in PDF"}
         </ViewPdf>
       )}
     </div>
@@ -691,10 +753,13 @@ function WarrantyEvidence({ w, report, winner }: { w: Checked; report: Report; w
 }
 
 function Result({ d }: { d: Report }) {
-  const { go, staff } = useWorkspace(),
+  const { go, staff, db } = useWorkspace(),
     decision = d.primaryDecision,
     info = decision === "INFORMATION_ONLY";
   const winner = d.checkedWarranties.find((w) => w.documentId === d.documentId);
+  const needsFirstSale = decision === "POSSIBLY_COVERED" && d.boughtUsed && !d.inServiceDate &&
+    d.decidedBy === "regular" && d.primaryCoverageId !== "transfer";
+  const vehicle = db.vehicles.find((v) => v.id === d.vehicleId);
 
   const changed = d.checkedWarranties.find((w) =>
     w.currentReviewStatus === "rejected" || w.currentReviewStatus === "archived");
@@ -742,6 +807,11 @@ function Result({ d }: { d: Report }) {
           <small>
             {d.currentMileage != null && miles(d.currentMileage) + " · "}checked {formatDate(d.createdAt)}
           </small>
+          {d.boughtUsed && (
+            <small className="block">
+              Bought used - {d.inServiceDate ? "first sold new " + formatDate(d.inServiceDate) : "first-sale date not given"}
+            </small>
+          )}
         </div>
         <p>{d.reportedDefect}</p>
         {d.skippedNote && (
@@ -826,8 +896,14 @@ function Result({ d }: { d: Report }) {
                     <Printer size={16} /> Print or save as PDF
                   </button>
                 </>
+              ) : needsFirstSale ? (
+                <To className="wa-btn primary self-start" to={editCheckLink(d, vehicle)}>
+                  {vehicle?.inServiceDate ? "Check again with the saved date" : "Add first-sale date and check again"}
+                </To>
               ) : decision === "POSSIBLY_COVERED" ? (
-                <p>Ask your dealer to inspect it.</p>
+                <p>{d.primaryCoverageId === "transfer"
+                  ? "Ask your dealer whether the warranty was transferred to you."
+                  : "Ask your dealer to inspect it."}</p>
               ) : (
                 <div>
                   Think this is wrong?{" "}

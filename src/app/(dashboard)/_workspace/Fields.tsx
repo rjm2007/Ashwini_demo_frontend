@@ -1,7 +1,7 @@
 "use client";
 import { checkVehicleAvailability, apiMessage } from "@/lib/api";
 import { useId, useState, useEffect } from "react";
-import { limits, today, type Asset, type VehicleFields } from "@/lib/warranty";
+import { limits, today, validDate, type Asset, type Ownership, type VehicleFields } from "@/lib/warranty";
 import { useWorkspace } from "./store";
 import { AssetTabs } from "./ui";
 export type Errors = Record<string, string>;
@@ -15,9 +15,7 @@ export function ErrorText({ error }: { error?: string }) {
 }
 export function dateError(value: string, required = false, plan = false) {
   if (!value) return required ? "Enter the purchase date." : "";
-  const local = new Date(value + "T12:00:00");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || local.toLocaleDateString("sv-SE") !== value)
-    return "Use a valid date in MM/DD/YYYY format.";
+  if (!validDate(value)) return "Use a valid date in MM/DD/YYYY format.";
   return value > today() ? (plan ? "Plan start date" : "Purchase date") + " can't be in the future." : "";
 }
 function formatInput(s: string) {
@@ -30,22 +28,27 @@ export function DateField({
   required = false,
   error,
   plan = false,
+  label,
+  hintId,
 }: {
-  value?: string;
+  value?: string | null;
   onChange: (s: string) => void;
   error?: string;
   required?: boolean;
   plan?: boolean;
+  label?: string;
+  hintId?: string;
 }) {
   return (
     <label>
-      {plan ? "Plan start date" : "Purchase date"}
+      {label || (plan ? "Plan start date" : "Purchase date")}
       {required ? " *" : " (optional)"}
       <input
         placeholder="MM/DD/YYYY"
         inputMode="numeric"
         autoComplete="off"
         aria-required={required}
+        aria-describedby={hintId}
         maxLength={10}
         aria-invalid={!!error}
         value={formatInput(value)}
@@ -61,6 +64,47 @@ export function DateField({
       <ErrorText error={error} />
       {plan && <small>Leave empty and we'll read it from the plan</small>}
     </label>
+  );
+}
+export function OwnershipFields({
+  value,
+  onChange,
+  error,
+  savedVehicle = false,
+}: {
+  value: Ownership;
+  onChange: (next: Ownership) => void;
+  error?: string;
+  savedVehicle?: boolean;
+}) {
+  const hintId = useId();
+  return (
+    <div className="wa-stack tight">
+      {!savedVehicle && (
+        <label className="wa-tick">
+          <input
+            type="checkbox"
+            checked={!!value.boughtUsed}
+            onChange={(e) => onChange({ boughtUsed: e.target.checked, inServiceDate: null })}
+          />
+          Bought used (second-hand)
+        </label>
+      )}
+      {value.boughtUsed && (
+        <div className="wa-fields">
+          <DateField
+            label={savedVehicle ? "Original in-service date (first sold new)" : "Original in-service date"}
+            value={value.inServiceDate}
+            error={error}
+            hintId={hintId}
+            onChange={(date) => onChange({ boughtUsed: true, inServiceDate: date || null })}
+          />
+          <small id={hintId} className="self-center">
+            The date it was first sold new. It's on the first sale papers or the warranty registration. Leave empty if you don't know.
+          </small>
+        </div>
+      )}
+    </div>
   );
 }
 export const mileageError = (n?: number, required = false) =>

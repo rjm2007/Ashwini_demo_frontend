@@ -2,7 +2,8 @@ import type { ClauseResult, CoverageDecision, DocumentItem, Defect } from "./typ
 export type Role = "user" | "reviewer" | "admin";
 export type Kind = "regular" | "extended";
 export type Asset = "truck" | "trailer";
-export type VehicleFields = {
+export type Ownership = Pick<Defect, "boughtUsed" | "inServiceDate">;
+export type VehicleFields = Ownership & {
   assetType: Asset;
   make: string;
   model: string;
@@ -168,9 +169,13 @@ export type Report = Defect &
     decidedBy: Kind;
     primaryDecision: CoverageDecision;
   };
-export type CheckRequest = { reportedDefect: string; currentMileage?: number } & (
-  { vehicleId: string; purchaseDate?: string } | { documentId: string; purchaseDate?: string }
-);
+export type CheckRequest = {
+  reportedDefect: string;
+  currentMileage?: number;
+  purchaseDate?: string;
+  boughtUsed?: boolean;
+  inServiceDate?: string;
+} & ({ vehicleId: string } | { documentId: string });
 export type KindRequest = { warrantyKind: Kind; vin?: string; purchaseDate?: string };
 export type UploadRequest = KindRequest & Partial<Model> & { file: File; assetType: Asset; vehicleId?: string };
 export type UploadSuccess = {
@@ -255,6 +260,18 @@ export function sameModel(a: Model, b: Model) {
   );
 }
 export const today = () => new Date().toLocaleDateString("sv-SE");
+export function validDate(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    new Date(value + "T12:00:00").toLocaleDateString("sv-SE") === value;
+}
+export function inServiceDateError(value?: string | null, purchaseDate?: string) {
+  if (!value) return "";
+  if (!validDate(value)) return "Use a valid date in MM/DD/YYYY format.";
+  if (value > today()) return "The in-service date cannot be in the future.";
+  if (purchaseDate && validDate(purchaseDate) && value > purchaseDate)
+    return "The original in-service date must be on or before the date you bought it.";
+  return "";
+}
 export function formatDate(s?: string, short = false) {
   if (!s) return "Not added";
   // Civil dates have no timezone. Only instants should cross a calendar boundary.
@@ -299,7 +316,7 @@ export function termLabel(t?: TermRange | null) {
   return [time, distance, t.unlimitedMiles && "some parts unlimited"].filter(Boolean).join(" · ");
 }
 export type CheckFailure = {
-  code: "no_usable_warranty" | "description" | "mileage" | "timeout";
+  code: "no_usable_warranty" | "description" | "mileage" | "timeout" | "inServiceDate";
   regularStatus?: RegularStatus;
   message: string;
 };
@@ -410,6 +427,7 @@ export function reportFromApi(raw: Report): Report {
     // Only the deciding document owns the top-level evidence. Other cards have their own citations.
     const primary = w.documentId === documentId && (!first?.document_id || first.document_id === w.documentId);
     const exclusion = primary && isExclusion(first);
+    const transfer = primary && first?.coverage_id === "transfer";
     if (primary && !exclusion && isNotListed(first?.coverage_id || raw.primaryCoverageId)) {
       return {
         ...w,
@@ -427,7 +445,7 @@ export function reportFromApi(raw: Report): Report {
     // Older answers put an unrelated coverage row in the card. Only trust a literal
     // exclusion in the explanation, and never reuse the other row's page or term.
     const quoted = w.clause?.explanation?.match(/^Excluded by the warranty:\s*["“](.+)["”]\s*$/i)?.[1];
-    if (!exclusion && quoted && w.decision === "NOT_COVERED" && quoted !== w.clause?.quote) {
+    if (!exclusion && !transfer && quoted && w.decision === "NOT_COVERED" && quoted !== w.clause?.quote) {
       const previous = primary && Array.isArray(answer?.exclusions_checked)
         ? answer.exclusions_checked.find((item) => item.quote === quoted)
         : undefined;
@@ -444,14 +462,14 @@ export function reportFromApi(raw: Report): Report {
         },
       };
     }
-    if (!primary || !first || (w.clause && !exclusion)) return w;
+    if (!primary || !first || (w.clause && !exclusion && !transfer)) return w;
     const citation = first;
     return {
       ...w,
       clause: {
         heading: citation.warranty_heading || (exclusion ? "Warranty exclusion" : w.clause?.heading),
-        decision: w.decision,
-        quote: citation.quote || (exclusion ? null : w.clause?.quote),
+        decision: transfer ? citation.decision ?? w.decision : w.decision,
+        quote: citation.quote || (exclusion || transfer ? null : w.clause?.quote),
         page: citation.page_number ?? (citation.quote === w.clause?.quote ? w.clause?.page : null),
         explanation: citation.explanation ?? w.clause?.explanation,
         coverageEndsOn: citation.asset_eligibility?.warranty_expiration_date ?? null,
@@ -474,7 +492,9 @@ export function reportFromApi(raw: Report): Report {
     legacyClauses,
     years: raw.years || winner?.years,
     primaryDecision,
+    primaryCoverageId: first?.coverage_id ?? raw.primaryCoverageId,
     purchaseDate: raw.purchaseDate?.slice(0, 10),
+    inServiceDate: raw.inServiceDate?.slice(0, 10) ?? null,
     checkedWarranties: checked,
     skippedWarranties: skipped,
     skippedNote: raw.skippedNote ?? (c.skipped_note as string) ?? (answer?.skipped_note as string) ?? null,

@@ -25,7 +25,8 @@ export default function ClauseQuote({ clause, color, verdict, children, pdfData,
   const [viewing, setViewing] = useState(false);
   const missing = isNotListed(clause.coverage_id);
   const quote = missing ? "" : (clause.quote || "").trim();
-  const code = missing || isExclusion(clause) ? "" : clause.coverage_id;
+  const transfer = clause.coverage_id === "transfer";
+  const code = missing || transfer || isExclusion(clause) ? "" : clause.coverage_id;
   const heading = missing ? notListedHeading : clause.warranty_heading || (isExclusion(clause) ? "Warranty exclusion" : "");
   const canView = !!clause.document_id && hasCitation(quote, clause.page_number);
   const detailsId = `clause-${clause.coverage_id}-${clause.rank}`;
@@ -53,7 +54,7 @@ export default function ClauseQuote({ clause, color, verdict, children, pdfData,
           <button type="button" onClick={() => setViewing(true)}
             style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.8rem", fontWeight: 600, padding: "8px 12px",
               borderRadius: 999, background: "rgba(255,255,255,0.08)", color: "var(--accent)" }}>
-            <FileSearch size={14} />View in PDF{clause.page_number != null ? ` · page ${clause.page_number}` : ""}
+            <FileSearch size={14} />{transfer ? `Open PDF at page ${clause.page_number}` : `View in PDF · page ${clause.page_number}`}
           </button>
         )}
         {children && (
